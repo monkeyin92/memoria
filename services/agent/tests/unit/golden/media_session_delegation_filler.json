@@ -791,25 +791,14 @@
       }
     },
     {
-      "generation": {
-        "action": "GENERATION_ACTION_COMPLETE",
-        "context_version": "1",
-        "generation_id": "1",
-        "reason": "provider_reply_complete",
-        "sequence": "22",
-        "task_epoch": "1",
-        "turn_id": "1"
-      }
-    },
-    {
       "floor_effect": {
         "context_version": "1",
-        "effect_id": "golden-delegation:1:floor:4:23",
+        "effect_id": "golden-delegation:1:floor:4:22",
         "expires_at_ms": "<time>",
         "floor_epoch": "4",
         "floor_state": "FLOOR_STATE_ASSISTANT_HOLDS_FLOOR",
         "generation_id": "1",
-        "sequence": "23",
+        "sequence": "22",
         "source_event_id": "assistant_state:speaking",
         "task_epoch": "1",
         "turn_id": "1"
@@ -823,6 +812,17 @@
         "frame_samples": 160,
         "generation_id": "1",
         "pcm_s16le": "AgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwA=",
+        "task_epoch": "1",
+        "turn_id": "1"
+      }
+    },
+    {
+      "generation": {
+        "action": "GENERATION_ACTION_COMPLETE",
+        "context_version": "1",
+        "generation_id": "1",
+        "reason": "provider_reply_complete",
+        "sequence": "23",
         "task_epoch": "1",
         "turn_id": "1"
       }
@@ -1281,25 +1281,14 @@
       }
     },
     {
-      "generation": {
-        "action": "GENERATION_ACTION_COMPLETE",
-        "context_version": "1",
-        "generation_id": "2",
-        "reason": "provider_reply_complete",
-        "sequence": "36",
-        "task_epoch": "1",
-        "turn_id": "1"
-      }
-    },
-    {
       "floor_effect": {
         "context_version": "1",
-        "effect_id": "golden-delegation:1:floor:7:37",
+        "effect_id": "golden-delegation:1:floor:7:36",
         "expires_at_ms": "<time>",
         "floor_epoch": "7",
         "floor_state": "FLOOR_STATE_ASSISTANT_HOLDS_FLOOR",
         "generation_id": "2",
-        "sequence": "37",
+        "sequence": "36",
         "source_event_id": "assistant_state:speaking",
         "task_epoch": "1",
         "turn_id": "1"
@@ -1313,6 +1302,17 @@
         "frame_samples": 160,
         "generation_id": "2",
         "pcm_s16le": "AgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwA=",
+        "task_epoch": "1",
+        "turn_id": "1"
+      }
+    },
+    {
+      "generation": {
+        "action": "GENERATION_ACTION_COMPLETE",
+        "context_version": "1",
+        "generation_id": "2",
+        "reason": "provider_reply_complete",
+        "sequence": "37",
         "task_epoch": "1",
         "turn_id": "1"
       }

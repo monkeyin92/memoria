@@ -389,6 +389,29 @@ async def test_terminal_session_rejects_late_media_without_invoking_callbacks() 
         )
 
 
+def test_cancel_preempts_audio_but_completion_follows_the_last_frame() -> None:
+    bridge = MediaBridgeGrpcServer(max_pending_messages=4)
+    connection = open_bridge_connection(
+        bridge, SessionIdentity("completion-order", account_id="account", device_id="device")
+    )
+    outgoing = connection.outgoing
+    last_frame = media_pb2.CoreToMedia(
+        audio=media_pb2.AssistantAudioFrame(turn_id=1, generation_id=2, final_frame=True)
+    )
+    complete = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=1, generation_id=2, action=media_pb2.GENERATION_ACTION_COMPLETE,
+    ))
+    cancel = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=1, generation_id=2, action=media_pb2.GENERATION_ACTION_CANCEL,
+    ))
+    for message in (last_frame, complete, cancel):
+        outgoing.put_nowait(message)
+    assert outgoing.get_nowait() is cancel
+    assert outgoing.get_nowait() is last_frame
+    assert outgoing.get_nowait() is complete
+    assert outgoing.empty()
+
+
 def test_outgoing_queue_drains_critical_before_reliable_and_coalescing() -> None:
     bridge = MediaBridgeGrpcServer(max_pending_messages=4)
     connection = open_bridge_connection(

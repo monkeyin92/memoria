@@ -147,6 +147,8 @@ class _PriorityOutgoing:
         if message is None:
             return "critical"
         kind = message.WhichOneof("event")
+        if kind == "generation" and message.generation.action == media_pb2.GENERATION_ACTION_COMPLETE:
+            return "reliable"
         if kind in {"generation", "realtime_effect", "floor_effect", "state", "error"}:
             return "critical"
         if kind == "transcript" and not bool(message.transcript.final):

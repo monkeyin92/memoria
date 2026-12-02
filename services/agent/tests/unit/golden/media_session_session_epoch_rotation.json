@@ -775,17 +775,6 @@
       }
     },
     {
-      "generation": {
-        "action": "GENERATION_ACTION_COMPLETE",
-        "context_version": "3",
-        "generation_id": "1",
-        "reason": "provider_reply_complete",
-        "sequence": "20",
-        "session_epoch": "1",
-        "turn_id": "1"
-      }
-    },
-    {
       "audio": {
         "context_version": "3",
         "final_frame": true,
@@ -793,6 +782,17 @@
         "frame_samples": 160,
         "generation_id": "1",
         "pcm_s16le": "AgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwA=",
+        "session_epoch": "1",
+        "turn_id": "1"
+      }
+    },
+    {
+      "generation": {
+        "action": "GENERATION_ACTION_COMPLETE",
+        "context_version": "3",
+        "generation_id": "1",
+        "reason": "provider_reply_complete",
+        "sequence": "20",
         "session_epoch": "1",
         "turn_id": "1"
       }
@@ -1852,17 +1852,6 @@
       }
     },
     {
-      "generation": {
-        "action": "GENERATION_ACTION_COMPLETE",
-        "context_version": "5",
-        "generation_id": "3",
-        "reason": "provider_reply_complete",
-        "sequence": "47",
-        "session_epoch": "2",
-        "turn_id": "2"
-      }
-    },
-    {
       "audio": {
         "context_version": "5",
         "final_frame": true,
@@ -1870,6 +1859,17 @@
         "frame_samples": 160,
         "generation_id": "3",
         "pcm_s16le": "AgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwA=",
+        "session_epoch": "2",
+        "turn_id": "2"
+      }
+    },
+    {
+      "generation": {
+        "action": "GENERATION_ACTION_COMPLETE",
+        "context_version": "5",
+        "generation_id": "3",
+        "reason": "provider_reply_complete",
+        "sequence": "47",
         "session_epoch": "2",
         "turn_id": "2"
       }
