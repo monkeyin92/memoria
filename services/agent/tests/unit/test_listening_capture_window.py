@@ -376,6 +376,18 @@ async def test_screen_tap_restores_vad_processing(
         )
         assert context.listening_capture_hold is False
 
+        for final in (False, True):
+            await registry.on_speech_segment(
+                session,
+                replace(
+                    _connect_vad_segment(identity, sample=resume_sample, segment_id=f"old-{final}"),
+                    final=final,
+                ),
+            )
+            assert context.pending.turn_start_sample is None
+            assert context.pending.turn_endpoint_sample is None
+            assert provider.frames == []
+
         await registry.on_speech_segment(
             session,
             replace(
