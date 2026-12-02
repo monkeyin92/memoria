@@ -376,11 +376,12 @@ async def test_screen_tap_restores_vad_processing(
         )
         assert context.listening_capture_hold is False
 
-        for final in (False, True):
+        for final, sample in ((False, resume_sample - 1), (True, resume_sample - 1),
+                              (False, resume_sample), (True, resume_sample)):
             await registry.on_speech_segment(
                 session,
                 replace(
-                    _connect_vad_segment(identity, sample=resume_sample, segment_id=f"old-{final}"),
+                    _connect_vad_segment(identity, sample=sample, segment_id=f"old-{sample}-{final}"),
                     final=final,
                 ),
             )

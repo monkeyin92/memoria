@@ -532,11 +532,12 @@ class MediaSessionInputMixin:
         if _vad_precedes_pending_turn(segment, context):
             logger.info(
                 "media vad ignored before pending turn boundary session=%s "
-                "stream_epoch=%s sample=%s floor=%s final=%s",
+                "stream_epoch=%s sample=%s floor=%s wake=%s final=%s",
                 context.identity.session_id,
                 segment.stream_epoch,
                 segment.capture_start_sample,
                 context.pending.pending_turn_onset_floor,
+                context.listening_capture_resume_sample,
                 segment.final,
             )
             return

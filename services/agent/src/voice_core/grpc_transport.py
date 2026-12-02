@@ -87,6 +87,8 @@ class _PriorityOutgoing:
         self._space.set()
         self._reliable_since_bulk = 0
         self._next_event_sequence = 0
+        self._started_fence: tuple[int, int, int, int] | None = None
+        self._cancelled_through: tuple[int, int, int, int] | None = None
 
     def prepare_for_send(
         self,
@@ -168,7 +170,41 @@ class _PriorityOutgoing:
             return (kind, str(message.client.type), int(message.client.turn_id))
         return None
 
+    @staticmethod
+    def _fence_order(event: Any) -> tuple[int, int, int, int]:
+        return (event.session_epoch, event.turn_id, event.generation_id, event.tool_epoch)
+
+    @classmethod
+    def _playback_tail(cls, message: media_pb2.CoreToMedia | None) -> tuple[int, int, int, int] | None:
+        if message is not None and message.HasField("audio"):
+            return cls._fence_order(message.audio)
+        if message is not None and message.generation.action == media_pb2.GENERATION_ACTION_COMPLETE:
+            return cls._fence_order(message.generation)
+        return None
+
     def put_nowait(self, message: media_pb2.CoreToMedia | None) -> None:
+        tail = self._playback_tail(message)
+        if tail is not None and (
+            (self._cancelled_through is not None and tail <= self._cancelled_through)
+            or (self._started_fence is not None and tail < self._started_fence)
+        ):
+            return
+        cancel = None
+        if message is not None:
+            if message.generation.action == media_pb2.GENERATION_ACTION_CANCEL:
+                cancel = self._fence_order(message.generation)
+            elif (
+                message.realtime_effect.effect_kind == media_pb2.REALTIME_EFFECT_KIND_CANCEL_GENERATION
+                and not message.realtime_effect.candidate_only
+            ):
+                cancel = self._fence_order(message.realtime_effect)
+        if cancel is not None:
+            self._reliable = deque(
+                queued for queued in self._reliable
+                if (fence := self._playback_tail(queued)) is None or fence > cancel
+            )
+            if self.qsize() < self.maxsize:
+                self._space.set()
         lane = self._lane(message)
         if lane == "coalescing":
             key = self._coalescing_key(message)
@@ -184,6 +220,10 @@ class _PriorityOutgoing:
             "coalescing": self._coalescing,
         }[lane]
         target.append(message)
+        if message is not None and message.generation.action == media_pb2.GENERATION_ACTION_START:
+            self._started_fence = self._fence_order(message.generation)
+        if cancel is not None:
+            self._cancelled_through = max(self._cancelled_through or cancel, cancel)
         self._ready.set()
         if self.qsize() >= self.maxsize:
             self._space.clear()
@@ -200,6 +240,15 @@ class _PriorityOutgoing:
                 await self._space.wait()
 
     def get_nowait(self) -> media_pb2.CoreToMedia | None:
+        first = self._critical[0] if self._critical else None
+        if first is not None and first.generation.action == media_pb2.GENERATION_ACTION_START:
+            successor = self._fence_order(first.generation)
+            for queued in self._reliable:
+                tail = self._playback_tail(queued)
+                if tail is not None and tail < successor:
+                    self._reliable.remove(queued)
+                    self._space.set()
+                    return self.prepare_for_send(queued)
         if self._critical:
             message = self._critical.popleft()
         elif self._coalescing and (
