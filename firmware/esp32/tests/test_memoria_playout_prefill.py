@@ -84,7 +84,7 @@ struct AudioService {
  std::optional<uint32_t> server_playout_prefill_epoch_;
  bool output_in_flight_=false, exact_output_pending_=false;
  uint64_t exact_output_target_=0, exact_output_sample_end_=0;
- uint32_t exact_output_generation_=0, exact_output_sequence_=0;
+ uint32_t exact_output_generation_=0, exact_output_sequence_=0, exact_output_revision_=0;
  Clock::time_point exact_output_started_, last_output_time_;
  int audio_power_timer_=0;
  struct { int playback_count=0; } debug_statistics_;

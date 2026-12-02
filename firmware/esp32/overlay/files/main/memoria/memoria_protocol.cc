@@ -1448,15 +1448,31 @@ bool MemoriaProtocol::OpenAudioChannel() {
                           const char* data, size_t size, bool binary) {
         if (shutting_down_.load(std::memory_order_acquire)) { return; }
         ObserveMediaReceiveTask(websocket_attempt, dedicated_wifi_wss);
+        bool decode_space = true;
+        if (binary && dedicated_wifi_wss && wait_for_decode_space_) {
+            MemoriaAudioFrameMetadata metadata{};
+            const uint8_t* payload = nullptr;
+            size_t payload_size = 0;
+            if (MemoriaAudioFrame::Decode(reinterpret_cast<const uint8_t*>(data), size,
+                                          &metadata, &payload, &payload_size) ==
+                    MemoriaAudioFrameError::kOk &&
+                metadata.direction == MemoriaAudioDirection::kDownlink && metadata.generation_id) {
+                decode_space = wait_for_decode_space_(metadata.generation_id);
+            }
+        }
         std::lock_guard<std::recursive_mutex> state_lock(playback_state_mutex_);
         if (websocket_attempt != websocket_attempt_id_.load()) {
             return;
         }
-        const bool accepted = binary
-                                  ? HandleDownlink(reinterpret_cast<const uint8_t*>(data), size)
-                                  : HandleServerText(data, size);
+        const bool accepted = decode_space &&
+            (binary ? HandleDownlink(reinterpret_cast<const uint8_t*>(data), size)
+                    : HandleServerText(data, size));
         if (!accepted) {
-            ESP_LOGE(kTag, "Rejected invalid device media message");
+            if (decode_space) {
+                ESP_LOGE(kTag, "Rejected invalid device media message");
+            } else {
+                ESP_LOGE(kTag, "Timed out waiting for playback decode capacity");
+            }
             error_occurred_ = true;
             // Close exactly the transport that delivered the violation. A
             // late old callback must never retire a newer member socket. Do
@@ -2397,7 +2413,8 @@ bool MemoriaProtocol::HandleGenerationTerminal(const cJSON* root,
     // A terminal for a generation that is no longer current (superseded by a
     // later generation.started) is a stale barrier: ignore it, receipts must
     // only ever refer to the current fence.
-    if (fence.session_epoch != fence_.session_epoch ||
+    if (fence.session_epoch != fence_.session_epoch || fence.turn_id != fence_.turn_id ||
+        fence.tool_epoch != fence_.tool_epoch ||
         fence.generation_id != fence_.generation_id) {
         ESP_LOGW(kTag, "Ignoring terminal %s for stale generation=%u (current=%u)",
                  cancelled ? "generation.cancelled" : "generation.completed",
@@ -2405,9 +2422,13 @@ bool MemoriaProtocol::HandleGenerationTerminal(const cJSON* root,
                  static_cast<unsigned int>(fence_.generation_id));
         return true;
     }
+    if (!playback_active_) {
+        return true;
+    }
     if (cancelled) {
+        cancelled_fence_ = fence;
         std::string reason;
-        if (playback_active_ && accepted_frames_ == 0 && !vad_active_ &&
+        if (accepted_frames_ == 0 && !vad_active_ &&
             GetString(root, "reason", &reason, 64) && reason == "voice_stop_command") {
             vad_handoff_.Interrupted(afe_vad_epoch.load());
         } else {
@@ -2422,11 +2443,11 @@ bool MemoriaProtocol::HandleGenerationTerminal(const cJSON* root,
         // that were received but never handed to the playback pipeline were
         // discarded by this flush and were never played. With no committed
         // output the receipt honestly reports 0.
-        const uint32_t stopped_sequence =
+        uint32_t stopped_sequence =
             playback_output_frames_ > 0 ? playback_output_sequence_ : 0;
-        const uint64_t stopped_end =
+        uint64_t stopped_end =
             playback_output_frames_ > 0 ? playback_output_end_ : 0;
-        const bool stopped_approximate =
+        bool stopped_approximate =
             playback_output_frames_ > 0 && playback_output_approximate_;
         const bool had_audio = receipt_generation_id_ != 0 && !playback_terminal_receipted_ &&
                                playback_audio_ready_ && active_generation_received_end_ > 0;
@@ -2450,6 +2471,10 @@ bool MemoriaProtocol::HandleGenerationTerminal(const cJSON* root,
             on_local_flush_requested_(0);
         }
         if (had_audio) {
+            if (read_stopped_output_) {
+                stopped_approximate = !read_stopped_output_(
+                    stopped_fence.generation_id, stopped_end, stopped_sequence);
+            }
             SendPlaybackReceipt("playback.ended", stopped_fence, stopped_sequence, stopped_end,
                                 stopped_approximate);
         }
@@ -2487,17 +2512,14 @@ bool MemoriaProtocol::HandlePlaybackFlushV2(const cJSON* root) {
     if (!cJSON_IsNumber(duck) || duck->valuedouble < 0 || duck->valuedouble > 60) {
         return false;
     }
+    if (flush_fence.Replaces(cancelled_fence_, replacement_generation_id)) {
+        return true;
+    }
     // A flush only replaces the generation this device is currently
     // rendering. The fence must be the immediate successor of the active
     // fence (same turn and tool epoch, generation + 1) and the replacement
-    // id must equal it. A flush for a stale, cancelled or locally stopped
-    // generation is a wire violation (fail closed): accepting it would reset
-    // the downlink clock mid-generation and break continuity.
-    if (!fence_.valid() || !playback_active_ ||
-        flush_fence.turn_id != fence_.turn_id ||
-        flush_fence.tool_epoch != fence_.tool_epoch ||
-        flush_fence.generation_id != fence_.generation_id + 1 ||
-        replacement_generation_id != flush_fence.generation_id) {
+    // id must equal it. Only the acknowledged cancel above is idempotent.
+    if (!playback_active_ || !flush_fence.Replaces(fence_, replacement_generation_id)) {
         ++protocol_violations_;
         ESP_LOGE(kTag, "playback.flush does not replace the active generation "
                        "(active gen=%u flush gen=%u replacement=%u)",
@@ -2512,10 +2534,10 @@ bool MemoriaProtocol::HandlePlaybackFlushV2(const cJSON* root) {
     const GenerationFence flushed_fence = fence_;
     const bool had_audio = receipt_generation_id_ != 0 && !playback_terminal_receipted_ &&
                            playback_audio_ready_ && active_generation_received_end_ > 0;
-    const uint32_t flush_sequence =
+    uint32_t flush_sequence =
         playback_output_frames_ > 0 ? playback_output_sequence_ : 0;
-    const uint64_t flush_end = playback_output_frames_ > 0 ? playback_output_end_ : 0;
-    const bool flush_approximate =
+    uint64_t flush_end = playback_output_frames_ > 0 ? playback_output_end_ : 0;
+    bool flush_approximate =
         playback_output_frames_ > 0 && playback_output_approximate_;
     playback_completion_pending_ = false;
     // P0: install the replacement authority, then atomically replace the
@@ -2549,6 +2571,10 @@ bool MemoriaProtocol::HandlePlaybackFlushV2(const cJSON* root) {
         on_local_flush_requested_(fence_.generation_id);
     }
     if (had_audio) {
+        if (read_stopped_output_) {
+            flush_approximate = !read_stopped_output_(flushed_fence.generation_id,
+                                                       flush_end, flush_sequence);
+        }
         // Receipt may arrive after the replacement starts; its saved fence
         // keeps the old generation terminal and cannot move the new ledger.
         SendPlaybackReceipt("playback.ended", flushed_fence, flush_sequence, flush_end,
@@ -3674,7 +3700,7 @@ void MemoriaProtocol::NotifyPlaybackDrained() {
         // A plain queue drain is not a terminal event: ended is only emitted
         // after the authoritative generation.completed barrier. A temporary
         // drain between frames must never end a still-streaming generation.
-        if (playback_completion_pending_) {
+        if (playback_completion_pending_ && is_playback_idle_ && is_playback_idle_()) {
             FinalizePlaybackEnded();
         }
         MaybeApplyPendingProfile();
@@ -3728,6 +3754,13 @@ void MemoriaProtocol::NotifyPlaybackOutput(uint32_t generation_id,
 
 void MemoriaProtocol::SetIsPlaybackIdleCallback(std::function<bool()> callback) {
     is_playback_idle_ = std::move(callback);
+}
+
+void MemoriaProtocol::SetPlaybackQueueCallbacks(
+    std::function<bool(uint32_t)> wait_for_space,
+    std::function<bool(uint32_t, uint64_t&, uint32_t&)> stopped_output) {
+    wait_for_decode_space_ = std::move(wait_for_space);
+    read_stopped_output_ = std::move(stopped_output);
 }
 
 void MemoriaProtocol::FinalizePlaybackEnded() {
@@ -3914,6 +3947,7 @@ void MemoriaProtocol::ResetSessionState() {
     downlink_sample_rate_ = kDownlinkSampleRate24k;
     downlink_frame_samples_ = MemoriaAudioFrame::kDownlinkFrameSamples24k;
     fence_ = GenerationFence{};
+    cancelled_fence_ = GenerationFence{};
     playback_active_ = false;
     playback_audio_ready_ = false;
     playback_paused_ = false;

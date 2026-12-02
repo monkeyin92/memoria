@@ -82,6 +82,63 @@ struct AudioService {
 '''
 
 
+def test_replacement_flush_matches_only_the_immediate_successor_in_the_same_scope(tmp_path: Path) -> None:
+    fence = function(PROTOCOL.with_suffix('.h').read_text(), 'struct GenerationFence {')
+    run_cpp(tmp_path, '#include <cstdint>\n#include <initializer_list>\n' + fence + r''';
+int main() {
+ const GenerationFence previous{1, 4, 3, 2}, next{1, 5, 3, 2};
+ if (!next.Replaces(previous, 5) || next.Replaces(previous, 4) || previous.Replaces(next, 4)) return 1;
+ for (const auto wrong : {GenerationFence{2, 5, 3, 2}, GenerationFence{1, 5, 4, 2},
+                          GenerationFence{1, 5, 3, 3}, GenerationFence{1, 6, 3, 2}})
+   if (wrong.Replaces(previous, wrong.generation_id)) return 2;
+ return GenerationFence{1, 0, 3, 2}.Replaces(GenerationFence{1, UINT32_MAX, 3, 2}, 0);
+}
+''')
+
+
+def test_backpressure_and_cancel_watermark_follow_the_decoder_revision(tmp_path: Path) -> None:
+    audio, _ = load_audio_source(tmp_path)
+    source = AUDIO_STUB.replace(' ServerPacketAdmit PushServerPacket', r'''
+ struct Codec {
+   bool precise = true;
+   uint32_t counter = 0;
+   bool HasExactOutputCompletion() const { return precise; }
+   uint32_t OutputCompletionCounter() const { return counter; }
+ } codec;
+ Codec* codec_ = &codec;
+ uint32_t playback_generation_ = 4, exact_output_revision_ = 3;
+ uint32_t exact_output_generation_ = 1, exact_output_sequence_ = 7, exact_output_target_ = 10;
+ uint64_t exact_output_sample_end_ = 3840;
+ bool output_in_flight_ = false;
+ bool WaitForServerDecodeSpace(uint32_t);
+ bool ReadStoppedOutput(uint32_t, uint64_t&, uint32_t&);
+ ServerPacketAdmit PushServerPacket''')
+    source += function(audio, 'bool AudioService::WaitForServerDecodeSpace(')
+    source += function(audio, 'bool AudioService::ReadStoppedOutput(')
+    run_cpp(tmp_path, '#define MAX_DECODE_PACKETS_IN_QUEUE 120\n' + source + r'''
+int main() {
+ AudioService audio;
+ audio.audio_decode_queue_.resize(120);
+ if (audio.WaitForServerDecodeSpace(1) || !audio.WaitForServerDecodeSpace(2)) return 1;
+ auto waiting = std::async(std::launch::async, [&] { return audio.WaitForServerDecodeSpace(1); });
+ {
+   std::lock_guard<std::mutex> lock(audio.audio_queue_mutex_);
+   audio.audio_decode_queue_.pop_front();
+ }
+ audio.audio_queue_cv_.notify_all();
+ if (!waiting.get()) return 2;
+ uint64_t sample = 11;
+ uint32_t sequence = 12;
+ if (audio.ReadStoppedOutput(1, sample, sequence) || sample != 11 || sequence != 12) return 3;
+ audio.codec.counter = 10;
+ if (!audio.ReadStoppedOutput(1, sample, sequence) || sample != 3840 || sequence != 7) return 4;
+ ++audio.playback_generation_;
+ if (audio.ReadStoppedOutput(1, sample, sequence)) return 5;
+ return 0;
+}
+''')
+
+
 def test_queue_admission_never_waits_for_serial(tmp_path: Path) -> None:
     source, header = load_audio_source(tmp_path)
     # Use the target board's actual frame duration and queue limit macros.

@@ -114,6 +114,8 @@ public:
     // arrives when the queue is already empty finalize immediately instead
     // of waiting for a drain edge that never comes.
     void SetIsPlaybackIdleCallback(std::function<bool()> callback);
+    void SetPlaybackQueueCallbacks(std::function<bool(uint32_t)> wait_for_space,
+                                   std::function<bool(uint32_t, uint64_t&, uint32_t&)> stopped_output);
 
     // Called by Application when the Opus decoder failed to render a packet
     // that belonged to the current playback generation.
@@ -165,6 +167,12 @@ private:
         uint32_t session_epoch = 0;
 
         bool valid() const { return generation_id != 0 && session_epoch != 0; }
+
+        bool Replaces(const GenerationFence& previous, uint32_t replacement) const {
+            return valid() && previous.valid() && session_epoch == previous.session_epoch &&
+                   turn_id == previous.turn_id && tool_epoch == previous.tool_epoch &&
+                   generation_id == previous.generation_id + 1 && generation_id == replacement;
+        }
     };
 
     enum class ProfileApplyMode {
@@ -254,6 +262,7 @@ private:
     uint32_t downlink_sample_rate_ = 24000;  // negotiated; 24000 is the v1 default
     uint32_t downlink_frame_samples_ = 480;
     GenerationFence fence_;                   // latest generation fence from the server
+    GenerationFence cancelled_fence_;
     bool playback_active_ = false;            // server generation is authoritative
     bool playback_audio_ready_ = false;       // a valid current-generation frame arrived
     bool playback_paused_ = false;            // generation.pause in effect
@@ -263,6 +272,8 @@ private:
     bool playback_terminal_receipted_ = false;  // ended or error already reported
     bool playback_completion_pending_ = false;  // generation.completed seen, ended not yet sent
     std::function<bool()> is_playback_idle_;    // device-lifetime; set once by Application
+    std::function<bool(uint32_t)> wait_for_decode_space_;
+    std::function<bool(uint32_t, uint64_t&, uint32_t&)> read_stopped_output_;
     uint32_t accepted_frames_ = 0;
     uint64_t playback_output_end_ = 0;          // last output-commit sample end
     uint32_t playback_output_sequence_ = 0;     // last output-commit received sequence
