@@ -1219,7 +1219,10 @@ async def test_device_utterance_after_stop_and_reconnect_is_one_answered_turn() 
         await harness.wait_for(lambda: bool(harness.cancel_effects()))
         assert story in harness.story.cancelled
 
+        harness.registry.resume_listening_capture(harness.context, wake_sample=harness.sample, cause="screen_tap")
+        assert harness.context.listening_capture_resume_sample == harness.sample
         await harness.reconnect()
+        assert harness.context.listening_capture_resume_sample is None
         await harness.screen_tap()
         # Past the old boundary on the new clock; the owner pauses mid-request
         # longer than the follow-up grace while the device VAD stays open.

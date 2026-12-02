@@ -1528,6 +1528,8 @@ def test_generation_cancelled_flushes_p0_and_reports_received_watermark() -> Non
     assert "on_local_flush_requested_" in cancel
     assert 'SendPlaybackReceipt("playback.ended", stopped_fence' in cancel
     assert "stopped_end" in cancel
+    assert re.search(r"bool stopped_approximate\s*=\s*playback_output_frames_ > 0 && playback_output_approximate_;", cancel)
+    assert re.search(r"if \(read_stopped_output_ && read_stopped_output_\(.*?\)\) \{\s*stopped_approximate = false;", cancel, re.S)
     assert cancel.index("receipt_generation_id_ = 0") < cancel.index(
         'SendPlaybackReceipt("playback.ended", stopped_fence'
     )
@@ -1545,6 +1547,7 @@ def test_plain_queue_drain_without_completion_never_ends_playback() -> None:
     # A temporary drain between frames of a still-streaming generation must
     # not emit ended; only the authoritative barrier may open the gate.
     assert "A plain queue drain is not a terminal event" in v2
+    assert "if (playback_completion_pending_ && is_playback_idle_ && is_playback_idle_())" in v2
     assert 'SendPlaybackReceipt("playback.ended"' not in v2
 
 
@@ -1627,17 +1630,26 @@ def test_playback_flush_must_replace_the_active_generation_successor() -> None:
     # A flush is only valid for the generation this device is currently
     # rendering: the fence must be the immediate successor (same turn and
     # tool epoch, generation + 1) and the replacement id must equal it.
-    assert "!fence_.valid() || !playback_active_" in flush
-    assert "flush_fence.turn_id != fence_.turn_id" in flush
-    assert "flush_fence.tool_epoch != fence_.tool_epoch" in flush
-    assert "flush_fence.generation_id != fence_.generation_id + 1" in flush
-    assert "replacement_generation_id != flush_fence.generation_id" in flush
+    duplicate = flush.index("flush_fence.Replaces(cancelled_fence_, replacement_generation_id)")
+    active = flush.index("!playback_active_ || !flush_fence.Replaces(fence_, replacement_generation_id)")
+    assert "return true;" in flush[duplicate:active]
+    assert active < flush.index("on_local_flush_requested_")
     assert "protocol_violations_" in flush
     assert "does not replace the active generation" in flush
     # The stale-flush gate runs before any receipt, flush or clock mutation.
-    gate = flush.index("!fence_.valid() || !playback_active_")
     pending = flush.index("playback_completion_pending_ = false")
-    assert gate < pending
+    assert active < pending
+    assert "cancelled_fence_ = GenerationFence{};" in flush[active:]
+    assert re.search(r"bool flush_approximate\s*=\s*playback_output_frames_ > 0 && playback_output_approximate_;", flush)
+    assert re.search(r"if \(read_stopped_output_ && read_stopped_output_\(.*?\)\) \{\s*flush_approximate = false;", flush, re.S)
+
+
+def test_local_stop_preserves_only_its_revoked_fence_until_a_new_generation_or_natural_end() -> None:
+    local = SOURCE.split("void MemoriaProtocol::LocalHardStop(", 1)[1].split("void MemoriaProtocol::NotifyPlaybackDrained", 1)[0]
+    assert re.search(r"if \(had_active_generation\) \{\s*cancelled_fence_ = fence;", local)
+    for name in ("HandleGenerationStarted", "FinalizePlaybackEnded"):
+        body = SOURCE.split(f"MemoriaProtocol::{name}(", 1)[1].split("\n}", 1)[0]
+        assert "cancelled_fence_ = GenerationFence{};" in body
 
 
 def test_generation_started_must_strictly_advance_the_current_fence() -> None:

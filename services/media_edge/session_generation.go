@@ -24,6 +24,23 @@ func stopFenceError(expected, current Fence) error {
 func (s *Session) AdvanceGeneration(fence Fence) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.advanceGenerationLocked(fence)
+}
+
+func (s *Session) acceptGenerationCompletion(fence Fence) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.State == SessionActive && !s.generationActive && len(s.cancelResultOrder) > 0 {
+		lastStop := s.cancelResults[s.cancelResultOrder[len(s.cancelResultOrder)-1]]
+		if lastStop.current.Equal(fence) && lastStop.cancelled.Equal(s.Generation) {
+			return false, nil
+		}
+	}
+	err := s.advanceGenerationLocked(fence)
+	return err == nil, err
+}
+
+func (s *Session) advanceGenerationLocked(fence Fence) error {
 	if s.State == SessionStopped {
 		return fmt.Errorf("session is stopped")
 	}

@@ -84,7 +84,7 @@ struct AudioService {
  std::optional<uint32_t> server_playout_prefill_epoch_;
  bool output_in_flight_=false, exact_output_pending_=false;
  uint64_t exact_output_target_=0, exact_output_sample_end_=0;
- uint32_t exact_output_generation_=0, exact_output_sequence_=0;
+ uint32_t exact_output_generation_=0, exact_output_sequence_=0, exact_output_revision_=0;
  Clock::time_point exact_output_started_, last_output_time_;
  int audio_power_timer_=0;
  struct { int playback_count=0; } debug_statistics_;
@@ -214,6 +214,19 @@ int main() {
   s.Push(1);std::thread decode([&] {s.DecodeLoop();});s.AudioOutputTask();decode.join();
   const auto expected=stall ? std::vector<int>{1,3} : std::vector<int>{1,2,3};
   if(receipts!=expected || c.values.size()!=1) return 12;
+ }
+ {
+  Codec codec; AudioService service; service.codec_=&codec; codec.origin=Clock::now(); codec.exact=true;
+  int precise=0, drains=0;
+  service.callbacks_.on_playback_output=[&](uint32_t,uint64_t,uint32_t,bool approximate) {
+   if (approximate) return;
+   { std::lock_guard<std::mutex> guard(service.audio_queue_mutex_); service.ResetDecoderLocked(2); }
+   ++precise; service.Stop();
+  };
+  service.callbacks_.on_playback_drained=[&] {++drains;};
+  service.Push(1); std::thread decode([&] {service.DecodeLoop();});
+  service.AudioOutputTask(); decode.join();
+  if(precise!=1 || drains!=0) return 13;
  }
  puts("epoch reset/same-id flush/preserve/short/mixed/inflight/EOS/completion controls passed");
 #endif

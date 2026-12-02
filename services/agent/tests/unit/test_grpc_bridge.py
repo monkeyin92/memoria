@@ -389,6 +389,78 @@ async def test_terminal_session_rejects_late_media_without_invoking_callbacks() 
         )
 
 
+@pytest.mark.parametrize("terminal", ["cancel", "cancel-effect", "next-start", "no-interrupt"])
+def test_generation_barriers_preserve_edge_playback_order(terminal: str) -> None:
+    bridge = MediaBridgeGrpcServer(max_pending_messages=3)
+    connection = open_bridge_connection(
+        bridge, SessionIdentity("completion-order", account_id="account", device_id="device")
+    )
+    outgoing = connection.outgoing
+    last_frame = media_pb2.CoreToMedia(
+        audio=media_pb2.AssistantAudioFrame(turn_id=1, generation_id=2, final_frame=True)
+    )
+    complete = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=1, generation_id=2, action=media_pb2.GENERATION_ACTION_COMPLETE,
+    ))
+    cancel = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=1, generation_id=2, action=media_pb2.GENERATION_ACTION_CANCEL,
+    ))
+    for message in (last_frame, complete):
+        outgoing.put_nowait(message)
+    if terminal in {"cancel", "cancel-effect"}:
+        if terminal == "cancel-effect":
+            cancel = media_pb2.CoreToMedia(realtime_effect=media_pb2.RealtimeEffect(
+                turn_id=1, generation_id=3, effect_kind=media_pb2.REALTIME_EFFECT_KIND_CANCEL_GENERATION,
+            ))
+        outgoing.put_nowait(cancel)
+        assert outgoing.get_nowait() is cancel
+        outgoing.put_nowait(last_frame)
+        outgoing.put_nowait(complete)
+        assert outgoing.empty()
+        return
+    start = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=2, generation_id=3, action=media_pb2.GENERATION_ACTION_START,
+    ))
+    if terminal == "next-start":
+        outgoing.put_nowait(start)
+    assert outgoing.get_nowait() is last_frame
+    assert outgoing.get_nowait() is complete
+    if terminal == "next-start":
+        assert outgoing.get_nowait() is start
+        assert start.generation.sequence == complete.generation.sequence + 1
+        outgoing.put_nowait(last_frame)
+    assert outgoing.empty()
+
+
+def test_cancel_reclaims_capacity_without_dropping_a_newer_fence_or_candidate_audio() -> None:
+    server = MediaBridgeGrpcServer(max_pending_messages=3)
+    outgoing = open_bridge_connection(
+        server, SessionIdentity("cancel-capacity", account_id="account", device_id="device")
+    ).outgoing
+
+    def audio(generation: int) -> media_pb2.CoreToMedia:
+        return media_pb2.CoreToMedia(audio=media_pb2.AssistantAudioFrame(turn_id=1, generation_id=generation))
+
+    older, newer = audio(1), audio(3)
+    candidate = media_pb2.CoreToMedia(realtime_effect=media_pb2.RealtimeEffect(
+        turn_id=1, generation_id=2, effect_kind=media_pb2.REALTIME_EFFECT_KIND_CANCEL_GENERATION,
+        candidate_only=True,
+    ))
+    outgoing.put_nowait(older)
+    outgoing.put_nowait(candidate)
+    assert outgoing.get_nowait() is candidate
+    assert outgoing.get_nowait() is older
+    for message in (older, audio(2), newer):
+        outgoing.put_nowait(message)
+    cancel = media_pb2.CoreToMedia(generation=media_pb2.GenerationControl(
+        turn_id=1, generation_id=2, action=media_pb2.GENERATION_ACTION_CANCEL,
+    ))
+    outgoing.put_nowait(cancel)
+    assert outgoing.get_nowait() is cancel
+    assert outgoing.get_nowait() is newer
+    assert outgoing.empty()
+
+
 def test_outgoing_queue_drains_critical_before_reliable_and_coalescing() -> None:
     bridge = MediaBridgeGrpcServer(max_pending_messages=4)
     connection = open_bridge_connection(

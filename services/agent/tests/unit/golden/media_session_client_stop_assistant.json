@@ -745,24 +745,14 @@
       }
     },
     {
-      "generation": {
-        "action": "GENERATION_ACTION_COMPLETE",
-        "context_version": "1",
-        "generation_id": "1",
-        "reason": "provider_reply_complete",
-        "sequence": "21",
-        "turn_id": "1"
-      }
-    },
-    {
       "floor_effect": {
         "context_version": "1",
-        "effect_id": "golden-client-stop:1:floor:4:22",
+        "effect_id": "golden-client-stop:1:floor:4:21",
         "expires_at_ms": "<time>",
         "floor_epoch": "4",
         "floor_state": "FLOOR_STATE_ASSISTANT_HOLDS_FLOOR",
         "generation_id": "1",
-        "sequence": "22",
+        "sequence": "21",
         "source_event_id": "assistant_state:speaking",
         "turn_id": "1"
       }
@@ -775,6 +765,16 @@
         "frame_samples": 160,
         "generation_id": "1",
         "pcm_s16le": "AgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwACAAMAAgADAAIAAwA=",
+        "turn_id": "1"
+      }
+    },
+    {
+      "generation": {
+        "action": "GENERATION_ACTION_COMPLETE",
+        "context_version": "1",
+        "generation_id": "1",
+        "reason": "provider_reply_complete",
+        "sequence": "22",
         "turn_id": "1"
       }
     },

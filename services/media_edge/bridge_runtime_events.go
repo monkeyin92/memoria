@@ -120,12 +120,19 @@ func (r *VoiceCoreMediaRuntime) handleEvent(event *mediav1.CoreToMedia) error {
 			ToolEpoch:    generation.GetToolEpoch(),
 			SessionEpoch: generation.GetSessionEpoch(),
 		}
-		if generation.GetAction() == mediav1.GenerationAction_GENERATION_ACTION_CANCEL {
+		switch generation.GetAction() {
+		case mediav1.GenerationAction_GENERATION_ACTION_CANCEL:
 			if err := r.session.ApplyCancelledGeneration(fence); err != nil {
 				return err
 			}
-		} else if err := r.session.AdvanceGeneration(fence); err != nil {
-			return err
+		case mediav1.GenerationAction_GENERATION_ACTION_COMPLETE:
+			if accepted, err := r.session.acceptGenerationCompletion(fence); !accepted {
+				return err
+			}
+		default:
+			if err := r.session.AdvanceGeneration(fence); err != nil {
+				return err
+			}
 		}
 	}
 	if audio := event.GetAudio(); audio != nil {

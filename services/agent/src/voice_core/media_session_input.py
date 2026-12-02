@@ -101,12 +101,13 @@ def _is_spurious_connect_vad(segment: SpeechSegment, context: _MediaVoiceSession
 
 def _vad_precedes_pending_turn(segment: SpeechSegment, context: _MediaVoiceSession) -> bool:
     floor = context.pending.pending_turn_onset_floor
-    if segment.kind is not SegmentKind.VAD or floor is None:
+    if segment.kind is not SegmentKind.VAD:
         return False
     sample = segment.capture_start_sample
     if segment.final and segment.voiced_end_sample is not None:
         sample = segment.voiced_end_sample
-    return sample < floor
+    wake = context.listening_capture_resume_sample
+    return (wake is not None and sample <= wake) or (floor is not None and sample < floor)
 
 
 def _vad_end_covered_by_committed_turn(
@@ -531,11 +532,12 @@ class MediaSessionInputMixin:
         if _vad_precedes_pending_turn(segment, context):
             logger.info(
                 "media vad ignored before pending turn boundary session=%s "
-                "stream_epoch=%s sample=%s floor=%s final=%s",
+                "stream_epoch=%s sample=%s floor=%s wake=%s final=%s",
                 context.identity.session_id,
                 segment.stream_epoch,
                 segment.capture_start_sample,
                 context.pending.pending_turn_onset_floor,
+                context.listening_capture_resume_sample,
                 segment.final,
             )
             return

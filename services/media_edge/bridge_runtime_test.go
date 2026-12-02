@@ -814,6 +814,55 @@ func TestVoiceCoreMediaRuntimeDropsLateCancelledAudioAndAcceptsNextGeneration(t 
 	t.Fatal("next generation audio was not accepted")
 }
 
+func TestVoiceCoreMediaRuntimeLocalStopBetweenFinalAudioAndCompletion(t *testing.T) {
+	session := runtimeSession(t, 2)
+	defer session.Stop()
+	fence := Fence{SessionID: "s", TurnID: 1, GenerationID: 7}
+	core := newFakeCoreStream()
+	core.setCurrentFence(fence)
+	forwarded := 0
+	runtime, err := NewVoiceCoreMediaRuntime(context.Background(), session, core,
+		func(*mediav1.CoreToMedia) { forwarded++ }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generation := func(id uint64, action mediav1.GenerationAction) error {
+		return runtime.handleEvent(&mediav1.CoreToMedia{Event: &mediav1.CoreToMedia_Generation{
+			Generation: &mediav1.GenerationControl{Identity: runtimeIdentity(), TurnId: 1, GenerationId: id, Action: action},
+		}})
+	}
+	start := mediav1.GenerationAction_GENERATION_ACTION_START
+	complete := mediav1.GenerationAction_GENERATION_ACTION_COMPLETE
+	if err := generation(7, start); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.handleEvent(&mediav1.CoreToMedia{Event: &mediav1.CoreToMedia_Audio{
+		Audio: &mediav1.AssistantAudioFrame{Identity: runtimeIdentity(), TurnId: 1, GenerationId: 7,
+			FrameSamples: 1, PcmS16Le: []byte{0, 1}, FinalFrame: true},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	successor, err := runtime.CancelGeneration("button-stop", "user_button", &fence, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := generation(7, complete); err != nil || forwarded != 2 {
+		t.Fatalf("late completion after local stop: err=%v forwarded=%d", err, forwarded)
+	}
+	if current, active := session.GenerationSnapshot(); active || current != successor {
+		t.Fatalf("late completion changed gate: current=%+v active=%v", current, active)
+	}
+	if generation(7, start) == nil || generation(6, complete) == nil {
+		t.Fatal("unrelated fence regression was accepted")
+	}
+	if err := generation(9, start); err != nil {
+		t.Fatal(err)
+	}
+	if err := generation(9, complete); err != nil || forwarded != 4 {
+		t.Fatalf("next reply did not complete: err=%v forwarded=%d", err, forwarded)
+	}
+}
+
 func TestVoiceCoreMediaRuntimeCancelEventClosesLocalGenerationGate(t *testing.T) {
 	session := runtimeSession(t, 2)
 	core := newFakeCoreStream()

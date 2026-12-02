@@ -82,6 +82,112 @@ struct AudioService {
 '''
 
 
+def test_replacement_flush_matches_only_the_immediate_successor_in_the_same_scope(tmp_path: Path) -> None:
+    fence = function(PROTOCOL.with_suffix('.h').read_text(), 'struct GenerationFence {')
+    run_cpp(tmp_path, '#include <cstdint>\n#include <initializer_list>\n' + fence + r''';
+int main() {
+ const GenerationFence previous{1, 4, 3, 2}, next{1, 5, 3, 2};
+ if (!next.Replaces(previous, 5) || next.Replaces(previous, 4) || previous.Replaces(next, 4)) return 1;
+ for (const auto wrong : {GenerationFence{2, 5, 3, 2}, GenerationFence{1, 5, 4, 2},
+                          GenerationFence{1, 5, 3, 3}, GenerationFence{1, 6, 3, 2}})
+   if (wrong.Replaces(previous, wrong.generation_id)) return 2;
+ return GenerationFence{1, 0, 3, 2}.Replaces(GenerationFence{1, UINT32_MAX, 3, 2}, 0);
+}
+''')
+
+
+def test_cancel_watermark_waits_for_inflight_dma_only_for_the_revoked_revision(tmp_path: Path) -> None:
+    audio, _ = load_audio_source(tmp_path)
+    source = AUDIO_STUB.replace(' ServerPacketAdmit PushServerPacket', r'''
+ struct Codec {
+   bool precise = true;
+   uint32_t counter = 0;
+   bool HasExactOutputCompletion() const { return precise; }
+   uint32_t OutputCompletionCounter() const { return counter; }
+ } codec;
+ Codec* codec_ = &codec;
+ uint32_t playback_generation_ = 4, exact_output_revision_ = 3;
+ uint32_t exact_output_generation_ = 1, exact_output_sequence_ = 7, exact_output_target_ = 10;
+ uint64_t exact_output_sample_end_ = 3840;
+ bool output_in_flight_ = false;
+ bool ReadStoppedOutput(uint32_t, uint64_t&, uint32_t&);
+ ServerPacketAdmit PushServerPacket''')
+    source += function(audio, 'bool AudioService::ReadStoppedOutput(')
+    run_cpp(tmp_path, '#define MAX_DECODE_PACKETS_IN_QUEUE 120\n' + source + r'''
+int main() {
+ AudioService audio;
+ uint64_t sample = 11;
+ uint32_t sequence = 12;
+ const auto began = std::chrono::steady_clock::now();
+ if (audio.ReadStoppedOutput(1, sample, sequence) || sample != 11 || sequence != 12) return 3;
+ if (std::chrono::steady_clock::now() - began < std::chrono::milliseconds(250)) return 6;
+ audio.output_in_flight_ = true;
+ auto waiting = std::async(std::launch::async, [&] { return audio.ReadStoppedOutput(1, sample, sequence); });
+ if (waiting.wait_for(std::chrono::milliseconds(20)) != std::future_status::timeout) return 7;
+ {
+   std::lock_guard<std::mutex> lock(audio.audio_queue_mutex_);
+   audio.codec.counter = 10;
+   audio.output_in_flight_ = false;
+ }
+ audio.audio_queue_cv_.notify_all();
+ if (!waiting.get() || sample != 3840 || sequence != 7) return 4;
+ ++audio.playback_generation_;
+ if (audio.ReadStoppedOutput(1, sample, sequence)) return 5;
+ return 0;
+}
+''')
+
+
+def test_v2_drain_rechecks_current_idle_and_terminal_receipts_preserve_exactness(tmp_path: Path) -> None:
+    protocol = PROTOCOL.read_text()
+    drained = function(protocol, 'void MemoriaProtocol::NotifyPlaybackDrained(')
+    v2 = function(drained, 'if (protocol_version_ == kProtocolVersionV2)')
+    source = r'''
+#include <cstdint>
+#include <functional>
+struct Protocol {
+ int protocol_version_=2, kProtocolVersionV2=2, ended=0;
+ bool playback_completion_pending_=true;
+ std::function<bool()> is_playback_idle_;
+ void MaybeApplyPendingProfile() {}
+ void FinalizePlaybackEnded() { ++ended; playback_completion_pending_=false; }
+ void Drain() {
+''' + v2 + '\n}\n};\n'
+    for method, prefix, fence in (('HandleGenerationTerminal', 'stopped', 'stopped_fence'),
+                                  ('HandlePlaybackFlushV2', 'flush', 'flushed_fence')):
+        body = function(protocol, f'bool MemoriaProtocol::{method}(')
+        initial = re.search(rf'bool {prefix}_approximate\s*=[^;]+;', body)[0]
+        probe = function(body, 'if (read_stopped_output_ &&')
+        source += f'''
+bool {method}(unsigned playback_output_frames_, bool playback_output_approximate_, bool confirmed) {{
+ struct {{ unsigned generation_id=1; }} {fence};
+ uint64_t {prefix}_end=0;
+ uint32_t {prefix}_sequence=0;
+ std::function<bool(unsigned,uint64_t&,uint32_t&)> read_stopped_output_ =
+     [confirmed](unsigned,uint64_t&,uint32_t&) {{ return confirmed; }};
+ {initial}
+ {probe}
+ return {prefix}_approximate;
+}}
+'''
+    run_cpp(tmp_path, source + r'''
+int main() {
+ Protocol protocol;
+ protocol.Drain();
+ protocol.is_playback_idle_=[] {return false;};
+ protocol.Drain();
+ if(protocol.ended || !protocol.playback_completion_pending_) return 1;
+ protocol.is_playback_idle_=[] {return true;};
+ protocol.Drain(); protocol.Drain();
+ if(protocol.ended!=1) return 2;
+ for(auto receipt : {HandleGenerationTerminal,HandlePlaybackFlushV2}) {
+   if(receipt(0,true,false) || receipt(1,false,false) || !receipt(1,true,false) ||
+      receipt(1,true,true)) return 3;
+ }
+}
+''')
+
+
 def test_queue_admission_never_waits_for_serial(tmp_path: Path) -> None:
     source, header = load_audio_source(tmp_path)
     # Use the target board's actual frame duration and queue limit macros.
@@ -125,6 +231,62 @@ int main() {
 }
 ''')
     print(output.strip())
+
+
+def test_full_queue_burst_allows_cancel_and_flush_on_the_same_receive_thread(tmp_path: Path) -> None:
+    audio, _ = load_audio_source(tmp_path)
+    admit = function(audio, 'AudioService::ServerPacketAdmit AudioService::PushServerPacketToDecodeQueue(')
+    callback = function(PROTOCOL.read_text(), 'websocket->OnData(')
+    source = '#define MAX_DECODE_PACKETS_IN_QUEUE 120\n' + AUDIO_STUB + admit + r'''
+#include <string>
+#include <vector>
+#define ESP_LOGE(...) ((void)0)
+struct Socket { std::function<void(const char*, size_t, bool)> OnData; };
+struct Protocol {
+ AudioService audio;
+ std::atomic<bool> shutting_down_{false};
+ std::recursive_mutex playback_state_mutex_;
+ std::atomic<int> websocket_attempt_id_{1};
+ std::chrono::steady_clock::time_point last_incoming_time_;
+ bool error_occurred_ = false;
+ int retired = 0, alive = 0;
+ std::vector<std::string> controls;
+ void ObserveMediaReceiveTask(int, bool) {}
+ void RetireTransportAttempt(int) { ++retired; }
+ void MarkTransportAlive(int) { ++alive; }
+ bool HandleDownlink(const uint8_t*, size_t) {
+   return audio.PushServerPacketToDecodeQueue(std::make_unique<AudioStreamPacket>()) ==
+          AudioService::kServerPacketQueueFull;
+ }
+ bool HandleServerText(const char* data, size_t size) {
+   controls.emplace_back(data, size);
+   return controls.back() != "invalid";
+ }
+ void Attach(Socket* websocket, int websocket_attempt, bool dedicated_wifi_wss) {
+'''
+    source += callback.replace("websocket->OnData(", "websocket->OnData = ").replace(
+        "[this, websocket,", "[this,"
+    ) + r''';
+ }
+};
+int main() {
+ Protocol protocol;
+ Socket socket;
+ protocol.Attach(&socket, 1, true);
+ protocol.audio.audio_decode_queue_.resize(120);
+ const auto start = std::chrono::steady_clock::now();
+ for (int index = 0; index < 150; ++index) socket.OnData("", 0, true);
+ socket.OnData("generation.cancelled", 20, false);
+ socket.OnData("playback.flush", 14, false);
+ if (std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(200)) return 1;
+ if (protocol.controls != std::vector<std::string>{"generation.cancelled","playback.flush"} ||
+     protocol.error_occurred_ || protocol.retired || protocol.alive != 152 ||
+     protocol.audio.server_decode_queue_drops_ != 150) return 2;
+ socket.OnData("invalid", 7, false);
+ return !(protocol.retired == 1 && protocol.error_occurred_);
+}
+'''
+    run_cpp(tmp_path, source)
 
 
 def check_receive_priority_fence_and_no_demotion(tmp_path: Path, board: int) -> None:
