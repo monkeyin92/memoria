@@ -114,8 +114,7 @@ public:
     // arrives when the queue is already empty finalize immediately instead
     // of waiting for a drain edge that never comes.
     void SetIsPlaybackIdleCallback(std::function<bool()> callback);
-    void SetPlaybackQueueCallbacks(std::function<bool(uint32_t)> wait_for_space,
-                                   std::function<bool(uint32_t, uint64_t&, uint32_t&)> stopped_output);
+    void SetStoppedOutputCallback(std::function<bool(uint32_t, uint64_t&, uint32_t&)> stopped_output);
 
     // Called by Application when the Opus decoder failed to render a packet
     // that belonged to the current playback generation.
@@ -272,7 +271,6 @@ private:
     bool playback_terminal_receipted_ = false;  // ended or error already reported
     bool playback_completion_pending_ = false;  // generation.completed seen, ended not yet sent
     std::function<bool()> is_playback_idle_;    // device-lifetime; set once by Application
-    std::function<bool(uint32_t)> wait_for_decode_space_;
     std::function<bool(uint32_t, uint64_t&, uint32_t&)> read_stopped_output_;
     uint32_t accepted_frames_ = 0;
     uint64_t playback_output_end_ = 0;          // last output-commit sample end

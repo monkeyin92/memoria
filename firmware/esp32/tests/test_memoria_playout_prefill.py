@@ -215,6 +215,19 @@ int main() {
   const auto expected=stall ? std::vector<int>{1,3} : std::vector<int>{1,2,3};
   if(receipts!=expected || c.values.size()!=1) return 12;
  }
+ {
+  Codec codec; AudioService service; service.codec_=&codec; codec.origin=Clock::now(); codec.exact=true;
+  int precise=0, drains=0;
+  service.callbacks_.on_playback_output=[&](uint32_t,uint64_t,uint32_t,bool approximate) {
+   if (approximate) return;
+   { std::lock_guard<std::mutex> guard(service.audio_queue_mutex_); service.ResetDecoderLocked(2); }
+   ++precise; service.Stop();
+  };
+  service.callbacks_.on_playback_drained=[&] {++drains;};
+  service.Push(1); std::thread decode([&] {service.DecodeLoop();});
+  service.AudioOutputTask(); decode.join();
+  if(precise!=1 || drains!=0) return 13;
+ }
  puts("epoch reset/same-id flush/preserve/short/mixed/inflight/EOS/completion controls passed");
 #endif
 }
