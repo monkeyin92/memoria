@@ -246,6 +246,12 @@ def _first_content_answer(
     attempt: Mapping[str, Any],
     returned: float,
 ) -> dict[str, Any]:
+    """Match playout independently of first-syllable timing.
+
+    A room recorder may attach first_answer_output to the trial once it has
+    identified the replacement's acoustic onset on the stimulus host clock.
+    Serial-only trials establish delivery but cannot measure this latency.
+    """
     receipt: dict[str, Any] = {
         "first_answer_complete": False,
         "first_answer_delivery_id": None,
@@ -257,11 +263,15 @@ def _first_content_answer(
     if not all(isinstance(stamp, (int, float)) and not isinstance(stamp, bool)
                for stamp in (speaking, answer_return, speech_end)):
         return receipt
-    starts = [(at, row) for at, kind, row in device if kind == "start" and at >= returned]
+    interrupt_start = attempt["interrupt_start_ts"]
+    if not interrupt_start <= returned <= speaking <= answer_return:
+        return receipt
+    starts = [(at, row) for at, kind, row in device if kind == "start"
+              and interrupt_start <= at <= answer_return and row.get("generation") != old["generation"]]
     if not starts:
         return receipt
     first, frame = min(starts, key=lambda pair: pair[0])
-    if frame.get("seq") != "0" or abs(first - speaking) > 1 or frame.get("generation") == old["generation"]:
+    if frame.get("seq") != "0" or abs(first - speaking) > 1:
         return receipt
     ids = {
         row["delivery_id"] for at, kind, row in events
@@ -297,15 +307,18 @@ def _first_content_answer(
     if not device_ends:
         return receipt
     device_window_end = max(max(device_ends), answer_return)
-    if any(kind == "start" and returned <= at <= device_window_end
+    if any(kind == "start" and interrupt_start <= at <= device_window_end
            and (row.get("generation") != frame["generation"] or at != first)
            for at, kind, row in device):
         return receipt
-    receipt.update(
-        first_answer_complete=True,
-        first_answer_device_ts=first,
-        next_first_syllable_s=round(max(0, first - speech_end), 3),
-    )
+    receipt.update(first_answer_complete=True, first_answer_frame_received_ts=first)
+    output = attempt.get("first_answer_output")
+    if (isinstance(output, Mapping) and output.get("delivery_id") == delivery_id
+            and output.get("clock") == "stimulus_host" and output.get("source") == "room_audio_onset"):
+        onset = output.get("host_ts")
+        if (isinstance(onset, (float, int)) and not isinstance(onset, bool)
+                and first <= onset <= min(answer_return, min(device_ends))):
+            receipt["next_first_syllable_s"] = round(max(0, onset - speech_end), 3)
     return receipt
 
 

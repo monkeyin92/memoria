@@ -154,6 +154,14 @@ def test_content_suite_needs_nine_stops_and_both_latency_lines(tmp_path: Path) -
     assert short["pass"] is False
 
 
+def test_content_latency_cannot_pass_on_a_subset_of_verified_handoffs() -> None:
+    rows = _content_rows(stopped=10)
+    for row in rows:
+        row["content_handoff_version"] = 1
+    rows[-1]["next_first_syllable_s"] = None
+    assert not r02_gates.reduce_content(rows)["pass"]
+
+
 def _crisis_rows(stopped: int = 0, quiet: int = 5) -> list[dict]:
     rows = []
     for trial in range(1, 6):

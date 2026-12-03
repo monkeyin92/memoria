@@ -134,7 +134,7 @@ def test_parallel_content_handoff_scores_only_first_answer(evidence, complete: b
     bridge += delivery_line(6.4, "playback_ended" if complete else "preempted",
                             "playback_ended" if complete else "preempted",
                             "playback_completed" if complete else "superseded", NEXT_DELIVERY)
-    serial += serial_line(5.6, "First playable downlink frame generation=4 seq=0")
+    serial += serial_line(5.14, "First playable downlink frame generation=4 seq=0")
     serial += serial_line(6.4, "media playback supply summary generation=4 "
                           f"output_frames={40 if complete else 7} first_output=yes")
     if not complete:
@@ -145,9 +145,17 @@ def test_parallel_content_handoff_scores_only_first_answer(evidence, complete: b
     assert result["first_answer_complete"] is complete
     assert result["first_answer_delivery_id"] == NEXT_DELIVERY
     assert result["stopped"] is complete
-    assert result["next_first_syllable_s"] == (0 if complete else None)
+    assert result["next_first_syllable_s"] is None
     assert result["old_playout_stopped"]
     if complete:
+        measurement = {"delivery_id": NEXT_DELIVERY, "host_ts": BASE + 6.1,
+                       "source": "room_audio_onset", "clock": "stimulus_host"}
+        timed = dict(attempt, first_answer_output=measurement, interrupt_end_ts=BASE + 4)
+        assert assess_interruption(bridge, serial, timed)["next_first_syllable_s"] == 2.1
+        for changes in ({"delivery_id": DELIVERY}, {"clock": "provider"}, {"source": "packet_received"},
+                        {"host_ts": True}, {"host_ts": BASE + 4}, {"host_ts": BASE + 7}):
+            timed["first_answer_output"] = {**measurement, **changes}
+            assert assess_interruption(bridge, serial, timed)["next_first_syllable_s"] is None
         for damaged in (
             bridge.replace("cause=media_content_barge_in", "cause=media_voice_stop"),
             bridge.replace(NEXT_DELIVERY, NEXT_DELIVERY.replace("epoch-1", "epoch-2")),

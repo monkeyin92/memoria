@@ -150,12 +150,17 @@ def reduce_content(rows: list[dict[str, Any]]) -> dict[str, Any]:
     answer_delays = [float(r["next_first_syllable_s"]) for r in stopped if isinstance(r.get("next_first_syllable_s"), int | float)]
     stop_p90 = nearest_rank_p90(stop_delays)
     answer_p90 = nearest_rank_p90(answer_delays)
+    missing_handoff_onsets = sum(
+        row.get("content_handoff_version") == 1 and row.get("next_first_syllable_s") is None
+        for row in stopped
+    )
     passed = (
         len(scorable) == TRIALS_PER_WORD
         and len(stopped) >= 9
         and stop_p90 is not None
         and stop_p90 <= CONTENT_STOP_LIMIT_S
         and answer_p90 is not None
+        and not missing_handoff_onsets
         and answer_p90 <= CONTENT_ANSWER_LIMIT_S
     )
     return {
@@ -166,6 +171,7 @@ def reduce_content(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "stopped": len(stopped),
         "stop_p90_speech_end_s": stop_p90,
         "answer_p90_s": answer_p90,
+        "missing_handoff_onsets": missing_handoff_onsets,
         "limits": {"stop_p90_s": CONTENT_STOP_LIMIT_S, "answer_p90_s": CONTENT_ANSWER_LIMIT_S, "min_stopped": 9},
         "pass": passed,
     }
