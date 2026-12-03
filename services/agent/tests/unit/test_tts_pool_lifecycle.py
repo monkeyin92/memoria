@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import struct
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
 import pytest
+import websockets
 from services.agent.src.observability.metrics import MetricsRegistry
 from services.agent.src.providers import doubao_tts, doubao_tts_support
 from services.agent.src.providers.cosyvoice_tts import (
@@ -435,6 +437,102 @@ def _rejection(status: int) -> Exception:
     from websockets.http11 import Response
 
     return InvalidStatus(Response(status, "rejected", Headers(), b""))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("entry", ["warm", "acquire"])
+@pytest.mark.parametrize("status", [401, 403, 429, None])
+async def test_doubao_handshake_logs_only_observed_auth_status(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    entry: str,
+    status: int | None,
+) -> None:
+    from websockets.datastructures import Headers
+    from websockets.exceptions import InvalidStatus
+    from websockets.http11 import Response
+
+    marker = "synthetic-private-"
+    detail = f"{marker}vendor HTTP 401 / 403"
+    error = (
+        OSError(detail)
+        if status is None
+        else InvalidStatus(
+            Response(
+                status, detail, Headers({"X-Fixture": marker + "header"}), (marker + "body").encode()
+            )
+        )
+    )
+    attempts = 0
+
+    async def refuse(*args: object, **kwargs: object) -> object:
+        nonlocal attempts
+        attempts += 1
+        raise error
+
+    monkeypatch.setattr(websockets, "connect", refuse)
+    config = DoubaoTTSConfig(
+        app_id=marker + "app",
+        access_token=marker + "token",
+        resource_id=marker + "resource",
+        speaker=marker + "voice",
+        instruction=marker + "user",
+        ws_url="wss://example.invalid/?" + marker + "query",
+        pool_size=1,
+    )
+    latch = doubao_tts_support.DoubaoAuthLatch()
+    pool = DoubaoTTSPool(config, auth_latch=latch)
+    caplog.set_level(logging.DEBUG)
+    try:
+        expected_error: type[Exception]
+        if status in (401, 403):
+            expected_error = doubao_tts_support.DoubaoAuthRejectedError
+            expected = [f"Doubao TTS handshake category=auth_rejected http_status={status}"]
+        else:
+            expected_error = type(error)
+            expected = ["Doubao TTS handshake category=handshake_failed http_status=unknown"]
+        with pytest.raises(expected_error) as raised:
+            if entry == "warm":
+                await pool.warm()
+            else:
+                await pool.acquire(wait_s=0)
+        if status in (401, 403):
+            assert raised.value.__cause__ is error
+            with pytest.raises(doubao_tts_support.DoubaoAuthRejectedError):
+                await pool.acquire(wait_s=0)
+            expected.append("Doubao TTS handshake category=auth_latch_skip http_status=unknown")
+        else:
+            assert raised.value is error
+            assert not latch.is_open(config.resource_id)
+        assert attempts == 1
+        assert marker not in caplog.text
+        assert all(marker not in repr(vars(record)) for record in caplog.records)
+        assert [r.getMessage() for r in caplog.records if r.name == doubao_tts.__name__] == expected
+    finally:
+        await pool.aclose()
+
+
+@pytest.mark.asyncio
+async def test_doubao_failure_after_upgrade_is_not_logged_as_a_handshake(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    class BrokenSocket(FakeWebSocket):
+        async def send(self, _payload: object) -> None:
+            raise OSError("HTTP 401")
+
+    socket = BrokenSocket()
+
+    async def connect(*args: object, **kwargs: object) -> FakeWebSocket:
+        return socket
+
+    monkeypatch.setattr(websockets, "connect", connect)
+    pool = DoubaoTTSPool(DoubaoTTSConfig(), auth_latch=doubao_tts_support.DoubaoAuthLatch())
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(OSError):
+        await pool.warm()
+    assert socket.closed
+    assert not any(record.name == doubao_tts.__name__ for record in caplog.records)
+    await pool.aclose()
 
 
 @pytest.mark.asyncio

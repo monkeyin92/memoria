@@ -170,10 +170,12 @@ class DoubaoAuthLatch:
 PROCESS_DOUBAO_AUTH_LATCH = DoubaoAuthLatch()
 
 
-def _auth_rejection(exc: BaseException) -> bool:
-    """Whether a failed Doubao handshake was refused for its credentials."""
-
-    return isinstance(exc, InvalidStatus) and exc.response.status_code in _AUTH_REJECTION_STATUS
+def _auth_rejection_status(exc: BaseException) -> int | None:
+    if isinstance(exc, InvalidStatus):
+        status = exc.response.status_code
+        if status in _AUTH_REJECTION_STATUS:
+            return status
+    return None
 
 
 def _session_context_texts(config: DoubaoTTSConfig) -> tuple[str, ...]:
