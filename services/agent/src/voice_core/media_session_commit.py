@@ -50,7 +50,10 @@ from services.agent.src.voice_core.media_session_commit_text import (
     _resolve_commit_playback_guard,
     _resolve_media_turn_text,
 )
-from services.agent.src.voice_core.media_session_pending_turn import open_turn_verdict_scope
+from services.agent.src.voice_core.media_session_pending_turn import (
+    PROTECTED_RETIREMENTS,
+    open_turn_verdict_scope,
+)
 from services.agent.src.voice_core.media_session_playback_stop import (
     CONTENT_BARGE_IN_CAUSE,
     PLAYBACK_STOP_ROUTE_REASON,
@@ -106,6 +109,7 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
         ) -> None: ...
 
         async def _discard_projection(self, context: _MediaVoiceSession, reason: str) -> None: ...
+        def _clear_pending_turn_state(self, context: _MediaVoiceSession) -> None: ...
 
         async def _commit_pending_turn(
             self,
@@ -324,7 +328,7 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             return self._reject_accepted_final(
                 session_id, accepted, ASRDecisionReason.SESSION_NOT_FOUND, stage="projection"
             )
-        if self._asr_precedes_pending_turn(context, accepted):
+        if self._accepted_input_retired(context, accepted):
             return self._reject_accepted_final(
                 session_id, accepted, ASRDecisionReason.INTERVAL_CONFLICT, stage="projection"
             )
@@ -339,13 +343,13 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             return self._reject_accepted_final(
                 session_id, accepted, ASRDecisionReason.SESSION_NOT_FOUND, stage="transcript"
             )
-        if self._asr_precedes_pending_turn(context, accepted):
+        if self._accepted_input_retired(context, accepted):
             return self._reject_accepted_final(
                 session_id, accepted, ASRDecisionReason.INTERVAL_CONFLICT, stage="transcript"
             )
         if accepted.is_final:
             self._release_empty_turn_pin_for_final(context, accepted)
-            handled_range = self._pending_turn_handled_range(context)
+            handled_range = context.pending.handled_range()
             self._observe_final_asr_result(context, accepted)
             self._arm_final_vad_end_wait(context, accepted)
             self._maybe_pin_playback_stop(
@@ -531,20 +535,12 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             source if MediaSessionCommitMixin._pending_turn_holds_no_words(context) else None
         )
 
-    @staticmethod
-    def _pending_turn_handled_range(
-        context: _MediaVoiceSession,
-    ) -> tuple[int | None, int | None]:
-        """The range this turn already held before the final being admitted.
-
-        ``turn_end_sample`` and ``turn_endpoint_sample`` are both endpoints the
-        turn has reached; the later one bounds the range.  ``None`` means the
-        turn has no endpoint yet, so only its start can bound it.
-        """
-
-        pending = context.pending
-        end = max(pending.turn_end_sample or 0, pending.turn_endpoint_sample or 0)
-        return pending.turn_start_sample, end or None
+    def _accepted_input_retired(self, context: _MediaVoiceSession, result: ASRResult) -> bool:
+        return (
+            self._asr_precedes_pending_turn(context, result)
+            or result.capture_end_sample <= context.runtime.speech_timeline.committed_sample
+            or context.pending.superseded_final(result)
+        )
 
     @staticmethod
     def _pending_turn_holds_no_words(context: _MediaVoiceSession) -> bool:
@@ -673,19 +669,19 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             else:
                 await self._request_device_standby(context, reason=reason)
         else:
+            active_start = context.pending.active_vad_start_sample
+            if reason in PROTECTED_RETIREMENTS and (
+                context.stream_epoch != stream_epoch or (active_start is not None and active_start >= end_sample)
+            ):
+                return result
             if reason == PLAYBACK_STOP_ROUTE_REASON:
-                # The Router suppressed the stop as a control turn; the reply
-                # it interrupts is still streaming until it is stopped here.
                 await self._stop_reply_for_voice_command(
                     context, context.pending.playback_stop_text or ""
                 )
             self._finish_owner_silence_turn(
                 context, accepted=fence is not None,
-                # A failed provider or a result from the replaced transport
-                # cannot establish fresh owner activity for the next epoch.
                 refresh_owner_budget=(
-                    reason != "provider_prepare_failed"
-                    and self._stream_epoch_is_current(context, stream_epoch)
+                    reason != "provider_prepare_failed" and self._stream_epoch_is_current(context, stream_epoch)
                 ),
             )
         return result
@@ -798,9 +794,6 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
         start_sample = max(start_sample, context.runtime.speech_timeline.committed_sample)
         if end_sample <= start_sample:
             return None, "empty_media_turn"
-        # Compatibility callers may have populated the authoritative Timeline
-        # directly before invoking this seam. Re-project those already-
-        # accepted facts rather than letting a valid turn bypass Projection.
         await self._reproject_timeline_range(
             context,
             stream_epoch=stream_epoch,
@@ -808,11 +801,21 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             end_sample=end_sample,
         )
         text = _resolve_media_turn_text(
-            context,
-            stream_epoch=stream_epoch,
-            start_sample=start_sample,
-            end_sample=end_sample,
+            context, stream_epoch=stream_epoch, start_sample=start_sample, end_sample=end_sample
         )
+        owner = context.pending.protected_input
+        if owner and text and (retired := owner.discard_reason(context, start_sample, end_sample, text)):
+            await self._commit_media_input_range(
+                context, stream_epoch=stream_epoch, start_sample=start_sample,
+                end_sample=end_sample, retire_end=end_sample,
+            )
+            if owner.still_pending(context):
+                context.runtime.on_user_voice_stopped()
+                self._clear_pending_turn_state(context)
+                await self._discard_projection(context, retired)
+            elif context.pending.protected_input is owner:
+                context.pending.protected_input = None
+            return None, retired
         if not text:
             _log_empty_media_turn(context, stream_epoch, start_sample, end_sample, "endpoint")
             context.runtime.on_user_voice_stopped()
@@ -824,10 +827,7 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
                 retire_end=end_sample,
             )
             await self._discard_projection(context, "empty_media_turn")
-            # No speaker classification has been awaited yet on this path, so
-            # owner authority cannot be established and _nudge_missed_hearing
-            # would refuse. The post-classification empty check below is the
-            # only place an empty turn may prompt.
+            # Only the post-classification empty check has owner authority to prompt.
             return None, "empty_media_turn"
         retire_end = end_sample if retire_sample is None else retire_sample
         if retire_end < end_sample:

@@ -19,8 +19,8 @@ from typing import Any
 
 FIELDS = re.compile(r"\b(\w+)=([^\s]*)")
 DELIVERY = re.compile(
-    r"(?P<session>[^/\s]+)/epoch-\d+/turn-(?P<turn>\d+)"
-    r"/generation-(?P<generation>\d+)/tool-\d+"
+    r"(?P<session>[^/\s]+)/epoch-(?P<epoch>\d+)/turn-(?P<turn>\d+)"
+    r"/generation-(?P<generation>\d+)/tool-(?P<tool>\d+)"
 )
 START_TOLERANCE_S = 2.0
 # Fastest observed spoken stop: ~1.4 s clip, final ~0.33 s later, then the stop.
@@ -239,6 +239,76 @@ def assess_post_stop_silence(
     return result
 
 
+def _first_content_answer(
+    events: list[tuple[float, str, dict[str, str]]],
+    device: list[tuple[float, str, dict[str, str]]],
+    old: re.Match[str],
+    attempt: Mapping[str, Any],
+    returned: float,
+) -> dict[str, Any]:
+    receipt: dict[str, Any] = {
+        "first_answer_complete": False,
+        "first_answer_delivery_id": None,
+        "next_first_syllable_s": None,
+    }
+    speaking = attempt.get("next_speak_ts")
+    answer_return = attempt.get("next_return_ts")
+    speech_end = attempt.get("interrupt_end_ts")
+    if not all(isinstance(stamp, (int, float)) and not isinstance(stamp, bool)
+               for stamp in (speaking, answer_return, speech_end)):
+        return receipt
+    starts = [(at, row) for at, kind, row in device if kind == "start" and at >= returned]
+    if not starts:
+        return receipt
+    first, frame = min(starts, key=lambda pair: pair[0])
+    if frame.get("seq") != "0" or abs(first - speaking) > 1 or frame.get("generation") == old["generation"]:
+        return receipt
+    ids = {
+        row["delivery_id"] for at, kind, row in events
+        if kind == "delivery" and row.get("event") == "first_frame_sent"
+        and abs(at - first) <= START_TOLERANCE_S and row.get("session") == old["session"]
+        and (new := DELIVERY.fullmatch(row.get("delivery_id", "")))
+        and new["session"] == old["session"] and new["epoch"] == old["epoch"]
+        and int(new["turn"]) == int(old["turn"]) + 1 and new["generation"] == frame.get("generation")
+        and int(new["generation"]) > int(old["generation"])
+    }
+    if len(ids) != 1:
+        return receipt
+    delivery_id = ids.pop()
+    receipt["first_answer_delivery_id"] = delivery_id
+    ends = [
+        (at, row) for at, kind, row in events
+        if kind == "delivery" and row.get("session") == old["session"]
+        and row.get("delivery_id") == delivery_id and row.get("terminal")
+    ]
+    if not ends or any(
+        row.get("terminal_reason") != "playback_completed" or row.get("terminal") != "playback_ended"
+        or row.get("actual_heard") != "True" or row.get("playback_ended") != "True" for _, row in ends
+    ):
+        return receipt
+    last = min(at for at, _ in ends)
+    device_ends = [
+        at for at, kind, row in device
+        if kind == "end" and row.get("generation") == frame["generation"] and at >= first
+        and abs(at - last) <= START_TOLERANCE_S and abs(at - answer_return) <= 1
+        and row.get("first_output") == "yes"
+        and row.get("output_frames", "").isdigit() and int(row["output_frames"]) > 0
+    ]
+    if not device_ends:
+        return receipt
+    device_window_end = max(max(device_ends), answer_return)
+    if any(kind == "start" and returned <= at <= device_window_end
+           and (row.get("generation") != frame["generation"] or at != first)
+           for at, kind, row in device):
+        return receipt
+    receipt.update(
+        first_answer_complete=True,
+        first_answer_device_ts=first,
+        next_first_syllable_s=round(max(0, first - speech_end), 3),
+    )
+    return receipt
+
+
 def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {
         "stop_evidence_version": 2,
@@ -379,6 +449,13 @@ def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) ->
         result["stop_delay_from_speech_end_s"] = round(returned - speech_end, 3)
     else:
         result["stop_delay_from_speech_end_s"] = None
+    if attempt.get("content_handoff_version") == 1:
+        result.update(_first_content_answer(events, device, identity, attempt, returned))
+        result["old_playout_stopped"] = True
+        if {fields.get("cause") for _, fields in stops} != {"media_content_barge_in"}:
+            return finish("wrong_content_route", False)
+        if not result["first_answer_complete"]:
+            return finish("incomplete_first_content_answer", False)
     return finish("spoken_stop_and_device_playout", True)
 
 

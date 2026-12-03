@@ -10,17 +10,22 @@ except that a stop word takes the endpoint of an earlier turn that holds no word
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from devicetest.build_r02_scenarios import BACKCHANNEL_WORDS, STOP_WORDS
 from services.agent.src.contracts.ids import GenerationFence
 from services.agent.src.voice_core.asr_stream_supervisor import ASRDecisionReason
 from services.agent.src.voice_core.media_session_commit import MediaSessionCommitMixin
 from services.agent.src.voice_core.media_session_pending_turn import PendingTurn
 from services.agent.src.voice_core.media_session_playback_stop import MediaPlaybackStopMixin
 from services.agent.src.voice_core.speech_timeline import ASRResult
+from services.agent.tests.unit.test_media_session_playback_stop import _device_identity, _run_story
 
 LOGGER = "services.agent.src.voice_core.media_session_playback_stop"
 COMMIT_LOGGER = "services.agent.src.voice_core.media_session_commit"
@@ -107,6 +112,153 @@ def _lines(caplog: pytest.LogCaptureFixture, prefix: str) -> list[str]:
     return [
         record.getMessage() for record in caplog.records if record.getMessage().startswith(prefix)
     ]
+
+
+def test_continuing_question_revision_replaces_its_own_stop_endpoint() -> None:
+    session, context = _Session(), _context(start=160_000, words="等一下")
+    stop = _final("等一下")
+    session._maybe_pin_playback_stop(context, stop, source="final")
+    question = replace(stop, text="等一下，我想问另一个问题，云是怎么变出来的？",
+                       revision=2, capture_end_sample=188_000)
+    session._maybe_pin_playback_stop(context, question, source="final",
+                                     handled_range=(160_000, 176_000))
+    assert context.pending.content_barge_in
+    assert context.pending.playback_stop_text is None
+    assert context.pending.turn_endpoint_sample == 188_000
+
+
+@pytest.mark.parametrize(("slug", "text"), STOP_WORDS)
+def test_standalone_final_keeps_immediate_endpoint(slug: str, text: str) -> None:
+    session, context = _Session(), _context(start=160_000)
+    session._maybe_pin_playback_stop(context, _final(text, is_final=False), source="partial")
+    assert session.commits == 0
+    session._maybe_pin_playback_stop(context, _final(text), source="final")
+    assert session.commits == 1 and context.pending.playback_stop_text
+    assert context.pending.turn_endpoint_sample == 176_000
+
+
+@pytest.mark.parametrize(("slug", "text"), (*BACKCHANNEL_WORDS, ("silence", ""), ("old-answer", STORY)))
+def test_backchannel_silence_and_old_answer_never_pin_stop(slug: str, text: str) -> None:
+    session, context = _Session(), _context(start=160_000)
+    session._maybe_pin_playback_stop(context, _final(text), source="final")
+    assert session.commits == 0
+
+
+def test_completed_input_callback_cannot_interrupt_first_replacement() -> None:
+    session, context = _Session(), _context(start=160_000)
+    context.runtime.speech_timeline.committed_sample = 176_000
+    session._maybe_pin_playback_stop(context, _final("云是怎么变出来的？"), source="final")
+    assert session.commits == 0
+    session._maybe_pin_playback_stop(context, _final("云是怎么变出来的？", start=180_000,
+                                                     end=196_000), source="final")
+    assert session.commits == 1
+
+
+def test_longer_live_partial_bounds_the_shorter_stop_final_until_a_revision() -> None:
+    session, context = _Session(), _context(start=160_000)
+    short = _final("等一下")
+    question = replace(short, text="等一下我想问云是怎么变出来的", capture_end_sample=196_000)
+    context.pending.pending_partial = replace(question, is_final=False)
+    session._maybe_pin_playback_stop(context, short, source="final")
+    assert session.commits == 1
+    assert 0 < context.pending.turn_endpoint_grace_deadline - time.monotonic() <= 0.25
+    session._maybe_pin_playback_stop(context, replace(question, revision=2), source="final")
+    assert context.pending.content_barge_in and session.commits == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("revised", [False, True], ids=["last-final", "new-question"])
+async def test_shortened_final_commits_stop_or_upgrades_to_revised_question_by_deadline(revised: bool) -> None:
+    async def scenario(harness):
+        playing = await harness.start_story()
+        start = harness.sample
+        await harness.audio_frames(30)
+        partial = _final("等一下，我想问云是怎么形成的", start=start, end=harness.sample, is_final=False)
+        final = replace(partial, is_final=True, revision=2, text="等一下", capture_end_sample=start + 6400)
+        accept = harness.registry.accept_asr_result
+        assert await accept(harness.identity.session_id, partial)
+        assert not harness.cancel_effects()
+        assert await accept(harness.identity.session_id, final)
+        assert harness.context.pending.turn_endpoint_sample == final.capture_end_sample
+        if revised:
+            assert await accept(harness.identity.session_id, replace(partial, is_final=True, revision=3))
+        await harness.wait_for(lambda: len(harness.cancel_effects()) == 1, timeout=0.8)
+        if revised:
+            await harness.wait_for(lambda: harness.story.reply_calls == 2)
+        else:
+            harness.assert_story_stopped_session_open(playing)
+            assert harness.story.reply_calls == 1
+
+    await _run_story(_device_identity("shrinking-stop-final"), scenario)
+
+
+@pytest.mark.parametrize("guard", ["echo", "low_information_fragment"])
+def test_echo_or_guarded_partial_does_not_delay_independent_stop(guard: str) -> None:
+    short = _final("等一下")
+    partial = replace(short, is_final=False, text="等一下云是怎么形成的", capture_end_sample=196_000)
+    session = _Session()
+    context = _context(start=short.capture_start_sample, playing=STORY,
+                       spoken=partial.text if guard == "echo" else STORY, pending_partial=partial)
+    if guard != "echo":
+        context.runtime.playback_guarded_reason = lambda text, **_: guard if text == partial.text else None
+    before = time.monotonic()
+    session._maybe_pin_playback_stop(context, short, source="final")
+    assert session.commits == 1
+    assert context.pending.turn_endpoint_grace_deadline <= before + 0.05
+
+
+@pytest.mark.asyncio
+async def test_higher_final_revision_overtakes_suspended_transcript(monkeypatch, caplog) -> None:
+    async def scenario(harness):
+        await harness.start_story()
+        start = harness.sample
+        await harness.audio_frames(30)
+        short = _final("等一下", start=start, end=start + 6400)
+        question = replace(short, revision=2, capture_end_sample=harness.sample, text="等一下，我想问云是怎么形成的？")
+        ready, resume = asyncio.Event(), asyncio.Event()
+        bridge = type(harness.registry.bridge)
+        emit = bridge.emit_transcript
+
+        async def pause(instance, session_id, segment, **kwargs):
+            if segment.text == short.text:
+                ready.set()
+                await resume.wait()
+            return await emit(instance, session_id, segment, **kwargs)
+
+        monkeypatch.setattr(bridge, "emit_transcript", pause)
+        monkeypatch.setattr(type(harness.registry), "_schedule_turn_commit", lambda *_: None)
+        accept = harness.registry.accept_asr_result
+        older = asyncio.create_task(accept(harness.identity.session_id, short))
+        try:
+            await asyncio.wait_for(ready.wait(), 1)
+            assert await accept(harness.identity.session_id, question)
+        finally:
+            resume.set()
+        assert not await older
+        assert "stage=transcript reason=interval_conflict" in caplog.text
+        assert harness.runtime.speech_timeline.committed_sample < short.capture_end_sample
+        assert harness.context.pending.content_barge_in and harness.context.pending.playback_stop_text is None
+
+    await _run_story(_device_identity("final-revision-overtake"), scenario)
+
+
+@pytest.mark.asyncio
+async def test_protected_echo_ownership_expires_without_consuming_new_evidence() -> None:
+    from services.agent.src.voice_core.media_session_pending_turn import ProtectedInput
+
+    context = _context(start=160_000, endpoint=176_000, words=STORY)
+    context.runtime.playback_guarded_reason = lambda *_args, **_kwargs: "assistant_echo"
+    ProtectedInput.observe(context, 176_000, STORY)
+    owner = context.pending.protected_input
+    assert owner.discard_reason(context, 160_000, 176_000, STORY) == "protected_playback_echo"
+    assert owner.discard_reason(context, 160_000, 176_000, "云是怎么变出来的？") is None
+    context.runtime.fence = context.runtime.fence.bump_generation()
+    assert owner.discard_reason(context, 160_000, 176_000, STORY) == "stale_protected_input"
+    assert owner.discard_reason(context, 176_000, 192_000, STORY) is None
+    context.stream_epoch += 1
+    assert owner.discard_reason(context, 160_000, 176_000, STORY) is None
+    context.pending.reset()
+    assert context.pending.protected_input is None
 
 
 def test_a_stop_word_after_an_earlier_pin_says_the_endpoint_was_taken(

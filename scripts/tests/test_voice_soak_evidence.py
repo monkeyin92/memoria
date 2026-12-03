@@ -124,6 +124,49 @@ def test_stop_requires_a_matched_command_terminal_and_device_closure(evidence) -
     assert result["stop_delay_from_speech_end_s"] == 1.1
 
 
+@pytest.mark.parametrize("complete", [True, False], ids=["early-answer", "seven-frames"])
+def test_parallel_content_handoff_scores_only_first_answer(evidence, complete: bool) -> None:
+    bridge, serial, attempt = evidence
+    attempt.update(content_handoff_version=1, interrupt_end_ts=BASE + 6,
+                   device_returned_ts=BASE + 5.15, next_speak_ts=BASE + 5.6, next_return_ts=BASE + 6.45)
+    bridge = bridge.replace("flush=True", "flush=True cause=media_content_barge_in")
+    bridge += delivery_line(5.4, "first_frame_sent", delivery_id=NEXT_DELIVERY)
+    bridge += delivery_line(6.4, "playback_ended" if complete else "preempted",
+                            "playback_ended" if complete else "preempted",
+                            "playback_completed" if complete else "superseded", NEXT_DELIVERY)
+    serial += serial_line(5.6, "First playable downlink frame generation=4 seq=0")
+    serial += serial_line(6.4, "media playback supply summary generation=4 "
+                          f"output_frames={40 if complete else 7} first_output=yes")
+    if not complete:
+        later = "session-a/epoch-1/turn-4/generation-6/tool-0"
+        bridge += delivery_line(7, "first_frame_sent", delivery_id=later)
+        bridge += delivery_line(9, "playback_ended", "playback_ended", "playback_completed", later)
+    result = assess_interruption(bridge, serial, attempt)
+    assert result["first_answer_complete"] is complete
+    assert result["first_answer_delivery_id"] == NEXT_DELIVERY
+    assert result["stopped"] is complete
+    assert result["next_first_syllable_s"] == (0 if complete else None)
+    assert result["old_playout_stopped"]
+    if complete:
+        for damaged in (
+            bridge.replace("cause=media_content_barge_in", "cause=media_voice_stop"),
+            bridge.replace(NEXT_DELIVERY, NEXT_DELIVERY.replace("epoch-1", "epoch-2")),
+            bridge.replace(NEXT_DELIVERY, NEXT_DELIVERY.replace("turn-3", "turn-4")),
+            bridge.replace("actual_heard=True", "actual_heard=False"),
+        ):
+            assert assess_interruption(damaged, serial, attempt)["stopped"] is not True
+        replay = serial_line(6.15, "First playable downlink frame generation=3 seq=0")
+        assert not assess_interruption(bridge, serial + replay, attempt)["first_answer_complete"]
+        shifted = dict(attempt, next_return_ts=BASE + 7.5)
+        assert not assess_interruption(bridge, serial, shifted)["first_answer_complete"]
+        ended = ("playback_ended", "playback_ended", "playback_completed", NEXT_DELIVERY)
+        remote_late = bridge.replace(delivery_line(6.4, *ended), delivery_line(8.1, *ended))
+        next_trial = serial_line(7, "First playable downlink frame generation=6 seq=0")
+        assert assess_interruption(remote_late, serial + next_trial, attempt)["first_answer_complete"]
+        for key in ("interrupt_end_ts", "next_return_ts", "next_speak_ts"):
+            assert not assess_interruption(bridge, serial, {**attempt, key: True})["first_answer_complete"]
+
+
 @pytest.mark.parametrize("reason", ["superseded", "reply_task_cancelled", "output_task_cancelled"])
 def test_generic_cancellation_is_not_a_spoken_stop(evidence, reason: str) -> None:
     bridge, serial, attempt = evidence
@@ -670,6 +713,24 @@ def test_driver_waits_for_a_late_wake_greeting_before_playing_the_first_line(
     assert kinds.index("greeting_started") < kinds.index("greeting_done") < kinds.index("said")
     greeting = next(row for row in rows if row["kind"] == "greeting_started")
     assert greeting["started"] == driver.stamp(greeting_at)
+
+
+def test_driver_reads_first_transition_pair_after_short_answer_has_already_finished(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "serial", types.ModuleType("serial"))
+    driver = importlib.import_module("devicetest.voice_soak_tapwake")
+    watcher = driver.SerialWatcher(tmp_path / "offline.log")
+    for seconds, transition in ((5, "speaking -> listening"), (5.2, "listening -> speaking"),
+                                (5.8, "speaking -> listening"), (7, "listening -> speaking")):
+        watcher._parse(BASE + seconds, f"StateMachine: State: {transition}")
+    returned = watcher.wait_state_event({"listening", "idle"}, 0, since=BASE + 4)
+    assert returned == BASE + 5
+    answer = watcher.first_content_answer(returned, 0, 0)
+    assert (answer["next_speak_ts"], answer["next_return_ts"]) == (BASE + 5.2, BASE + 5.8)
+    assert driver.reply_end(watcher, {**answer, "device_returned_ts": returned}, BASE + 4, 0) == returned
+    watcher._parse(BASE + 12, "StateMachine: State: speaking -> idle")
+    assert driver.reply_end(watcher, {**answer, "device_returned_ts": None}, BASE + 4, 0) == BASE + 12
 
 
 def test_post_scenario_observation_keeps_collecting_until_late_idle(

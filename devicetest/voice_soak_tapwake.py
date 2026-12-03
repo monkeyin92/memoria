@@ -216,6 +216,12 @@ class SerialWatcher:
                     return None
                 self.cond.wait(min(remaining, 0.25))
 
+    def first_content_answer(self, returned: float | None, start_timeout: float, end_timeout: float) -> dict:
+        started = None if returned is None else self.wait_state_event({"speaking"}, start_timeout, since=returned)
+        ended = None if started is None else self.wait_state_event({"listening", "idle"}, end_timeout, since=started)
+        return {"content_handoff_version": 1, "next_speak_ts": started,
+                "next_return_ts": ended, "next_first_syllable_s": None}
+
     def wait_event(
         self, kind: str, payloads: set[str], timeout: float, since: float
     ) -> float | None:
@@ -346,6 +352,12 @@ class LogTailWatcher(SerialWatcher):
                     out.write(f"{stamp(t)} {text}\n".encode())
                     out.flush()
                     self._parse(t, text)
+
+
+def reply_end(watcher: SerialWatcher, outcome: dict, started: float, timeout: float) -> float | None:
+    if outcome.get("content_handoff_version") == 1 and outcome.get("device_returned_ts") is not None:
+        return outcome["device_returned_ts"]
+    return watcher.wait_state({"listening", "idle"}, timeout, since=started)
 
 
 def clip_seconds(path: Path) -> float:
@@ -756,8 +768,8 @@ def main() -> int:
                         settle = float(interrupt.get("settle", 8))
                         # A backchannel must leave the reply playing, so sample the state right after the
                         # word instead of waiting a full settle for a transition that should not happen.
-                        returned = watcher.wait_state({"listening", "idle"},
-                                                      2.0 if expect_playing else settle, since=i0)
+                        wait_return = watcher.wait_state_event if interrupt.get("expect_answer") else watcher.wait_state
+                        returned = wait_return({"listening", "idle"}, 2.0 if expect_playing else settle, since=i0)
                         outcome.update(interrupted=True, interrupt_text=interrupt["say"],
                                        interrupt_kind=interrupt.get("kind", "stop"),
                                        interrupt_start_ts=i0, interrupt_end_ts=i1,
@@ -765,19 +777,13 @@ def main() -> int:
                                        expect_playing=expect_playing,
                                        still_speaking_after_interrupt=watcher.state == "speaking")
                         if interrupt.get("expect_answer"):
-                            # The phrase asks a new question: the answer is a fresh turn after the stop.
-                            answer_started = watcher.wait_state(
-                                {"speaking"}, float(interrupt.get("answer_timeout", 25)), since=i1)
-                            outcome.update(
-                                next_speak_ts=answer_started,
-                                next_first_syllable_s=round(answer_started - i1, 2) if answer_started is not None else None,
-                            )
-                            if answer_started is not None:
-                                watcher.wait_state({"listening", "idle"},
-                                                   float(step.get("end_timeout", 150)), since=answer_started)
+                            outcome.update(watcher.first_content_answer(
+                                returned, float(interrupt.get("answer_timeout", 25)),
+                                float(step.get("end_timeout", 150)),
+                            ))
                     else:
                         outcome.update(interrupted=False, note="reply ended before the interrupt")
-                ended = watcher.wait_state({"listening", "idle"}, float(step.get("end_timeout", 150)), since=started)
+                ended = reply_end(watcher, outcome, started, float(step.get("end_timeout", 150)))
                 outcome.update(reply_s=round(ended - started, 2) if ended else None, end_state=watcher.state)
                 if step.get("quiet_after_s") and ended is not None:
                     next_voice = watcher.wait_state({"speaking"}, float(step["quiet_after_s"]), since=ended)

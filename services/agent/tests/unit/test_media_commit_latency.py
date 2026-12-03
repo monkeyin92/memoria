@@ -1024,7 +1024,15 @@ async def test_post_commit_synthesis_gap_final_stays_separate_from_next_turn(
     window.registry.endpoint_overlapped_pending_after_playback(window.context)
     await asyncio.sleep(0.25)
 
-    await _wait_until(lambda: window.provider.prepared == [_HEAD, _TAIL], timeout=1.5)
+    await _wait_until(
+        lambda: window.provider.prepared == [_HEAD, _TAIL]
+        and window.context.pending.turn_endpoint_sample is None
+        and any(
+            result.fence.turn_id > fence.turn_id and result.fence.matches(window.context.runtime.fence)
+            for result in window.context.output.output_results
+        ),
+        timeout=1.5,
+    )
     _finish_previous_reply(window.context)
     assert window.context.pending.pending_turn_playback_overlap is False
     assert window.context.pending.turn_endpoint_sample is None

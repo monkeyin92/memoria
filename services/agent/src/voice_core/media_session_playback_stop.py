@@ -41,6 +41,7 @@ from services.agent.src.orchestration.interruption_guard import (
 from services.agent.src.voice_core.media_protocol import should_pause_asr_for_playback
 from services.agent.src.voice_core.media_session_pending_turn import (
     EndpointPinSource,
+    ProtectedInput,
     open_turn_verdict_scope,
 )
 from services.agent.src.voice_core.playback_text import (
@@ -505,19 +506,11 @@ class MediaPlaybackStopMixin:
         self._schedule_turn_commit(context)
 
     def defer_commit(self, context: _MediaVoiceSession, endpoint_sample: int) -> bool:
-        """True when the commit due at ``endpoint_sample`` must wait and has been rescheduled.
-
-        Committing during a fixed safety script would supersede it mid-sentence,
-        so the turn waits for the script's end with a fresh tail bound on every
-        recheck. Otherwise an incomplete follow-up may keep waiting.
-        """
-
+        """Preserve the input owner while the fixed script is audible."""
         if context.runtime.floor.fixed_safety_audible:
-            logger.info(
-                "media turn commit held for fixed safety playback session=%s endpoint=%s",
-                context.identity.session_id,
-                endpoint_sample,
-            )
+            ProtectedInput.observe(context, endpoint_sample, self._playback_current_line(context))
+            logger.info("media turn commit held for fixed safety playback session=%s endpoint=%s",
+                        context.identity.session_id, endpoint_sample)
             context.pending.restart_endpoint_bounds(_FIXED_SAFETY_COMMIT_RECHECK_S)
             self._schedule_turn_commit(context)
             return True
@@ -1074,17 +1067,22 @@ class MediaPlaybackStopMixin:
         never counts as a content barge (``_final_overlaps_handled_turn``); one
         that keeps running is the owner speaking into the reply.
 
-        The committed turn is marked (``pending.playback_stop_text``) so its
-        route cannot depend on the same text peeling twice: a stop stays the
-        control turn even after it already muted the reply.  A question instead
-        sets ``pending.content_barge_in``: its commit stops the reply and answers it.
+        A pinned stop retains its control route. A question stops playback and is answered.
         """
 
-        if context.identity.client_type != "device":
+        if context.identity.client_type != "device" or not result.is_final:
             return
         self._log_asr_text_debug(context, result, source=source)
+        if result.capture_end_sample <= getattr(context.runtime.speech_timeline, "committed_sample", 0):
+            return
         raw_text = result.text.strip()
         stop_text = self._resolve_stop_text(context, raw_text)
+        continuation = context.pending.longer_partial(result) if stop_text else None
+        await_revision = (
+            continuation is not None and self._playback_barge_wanted(context, continuation.text)
+            and not self._playback_text_is_echo(context, continuation.text)
+            and self._playback_input_guard_reason(context, continuation) is None
+        )
         text, stop_word = (stop_text or raw_text), (stop_text is not None)
         content_barge_in = (
             not stop_word
@@ -1094,7 +1092,8 @@ class MediaPlaybackStopMixin:
             and not self._playback_text_is_echo(context, text)
             and self._playback_input_guard_reason(context, result) is None
         )
-        tail_final = content_barge_in and self._final_overlaps_handled_turn(result, handled_range)
+        revises_stop = content_barge_in and context.pending.revises_playback_stop(result)
+        tail_final = content_barge_in and not revises_stop and self._final_overlaps_handled_turn(result, handled_range)
         pre_playback_final = content_barge_in and self._final_is_pre_playback_tail(context, result)
         if tail_final or pre_playback_final:
             content_barge_in = False
@@ -1109,7 +1108,7 @@ class MediaPlaybackStopMixin:
             reason = "overlapping_turn_final"
         elif pre_playback_final:
             reason = "pre_playback_final"
-        elif replaced_endpoint is not None and not (
+        elif replaced_endpoint is not None and not revises_stop and not (
             (stop_word or content_barge_in)
             and self._pinned_turn_holds_no_words(
                 context, result, content_barge_in=content_barge_in
@@ -1149,10 +1148,11 @@ class MediaPlaybackStopMixin:
         pending.turn_retire_sample = endpoint
         self._mark_empty_turn_endpoint_pin(context, source="vad_end")
         pending.playback_stop_text = text if stop_word else None
+        pending.playback_stop_final = result if stop_word else None
         pending.playback_stop_from_echo_strip = stripped_stop
         pending.content_barge_in = content_barge_in
         # Also drops the replaced pin's tail bound: its timer belongs to the old endpoint.
-        pending.restart_endpoint_bounds(0.0)
+        pending.restart_endpoint_bounds(0.18 if await_revision else 0.0)
         logger.info(
             "media early playback-stop endpoint session=%s start=%s endpoint=%s "
             "text_len=%s source=%s replaced_empty_endpoint=%s %s",

@@ -6,15 +6,20 @@ import asyncio
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from services.agent.src.contracts.ids import GenerationFence
+from services.agent.src.voice_core.playback_text import _compact, resolve_playback_stop_text
 from services.agent.src.voice_core.speech_end_denoise import SpeechEndDenoiseLatch
 from services.agent.src.voice_core.speech_timeline import ASRResult
+
+if TYPE_CHECKING:
+    from services.agent.src.voice_core.media_session_state import MediaVoiceSessionState
 
 # Who pinned the endpoint of a pending turn that has no accepted text yet:
 # the device VAD end, or the playback-followup boundary.
 EndpointPinSource = Literal["vad_end", "playback_followup"]
+PROTECTED_RETIREMENTS = frozenset({"protected_playback_control", "protected_playback_echo", "stale_protected_input"})
 
 
 class _VerdictRuntime(Protocol):
@@ -28,6 +33,75 @@ def open_turn_verdict_scope(pending: PendingTurn, runtime: _VerdictRuntime) -> N
         return
     pending.verdict_scope_open = True
     runtime.begin_turn_verdicts()
+
+
+@dataclass(frozen=True, slots=True)
+class ProtectedInput:
+    fence: GenerationFence
+    stream_epoch: int
+    start: int
+    end: int
+    text: str
+    reason: str | None
+    stop_text: str | None = None
+
+    @classmethod
+    def observe(cls, context: MediaVoiceSessionState, endpoint: int, playing_line: str) -> None:
+        pending = context.pending
+        start = pending.turn_start_sample
+        if start is None:
+            return
+        text = context.runtime.speech_timeline.projected_text(
+            stream_epoch=context.stream_epoch, start_sample=start, end_sample=endpoint
+        )
+        prior = pending.protected_input
+        same_input = prior is not None and (prior.stream_epoch, prior.start, prior.end, prior.text) == (
+            context.stream_epoch, start, endpoint, text
+        )
+        if same_input and prior and (prior.reason or not prior.fence.matches(context.runtime.fence)):
+            return
+        reason = None
+        pinned = pending.playback_stop_final
+        if (
+            pinned is not None and pinned.stream_epoch == context.stream_epoch
+            and start <= pinned.capture_start_sample < pinned.capture_end_sample <= endpoint
+            and pending.playback_stop_text
+            and resolve_playback_stop_text(text, playback_text=context.output.assistant_text) == pending.playback_stop_text
+        ):
+            reason = "protected_playback_control"
+        elif (
+            text and _compact(text) == _compact(playing_line)
+            and context.runtime.playback_guarded_reason(text, duration_ms=(endpoint - start) // 16)
+            == "assistant_echo"
+        ):
+            reason = "protected_playback_echo"
+        if not same_input or reason:
+            pending.protected_input = cls(
+                context.runtime.fence, context.stream_epoch, start, endpoint, text, reason,
+                pending.playback_stop_text if reason == "protected_playback_control" else None,
+            )
+
+    def discard_reason(self, context: MediaVoiceSessionState, start: int, end: int,
+                       text: str) -> str | None:
+        if (context.stream_epoch, start, end) != (self.stream_epoch, self.start, self.end):
+            return None
+        if text != self.text and text != self.stop_text:
+            return None
+        current = context.runtime.fence
+        if not self.fence.matches(current) and (
+            self.reason is not None or self.fence.turn_id != current.turn_id
+            or self.fence.session_epoch != current.session_epoch or self.fence.session_id != current.session_id
+        ):
+            return "stale_protected_input"
+        return self.reason
+
+    def still_pending(self, context: MediaVoiceSessionState) -> bool:
+        pending = context.pending
+        return (
+            pending.protected_input is self and context.stream_epoch == self.stream_epoch
+            and pending.turn_start_sample == self.start and pending.turn_endpoint_sample == self.end
+            and (pending.turn_end_sample or 0) <= self.end
+        )
 
 
 @dataclass(slots=True)
@@ -99,6 +173,8 @@ class PendingTurn:
     # to keep the stop a control turn and to release it from the fixed-safety
     # hold; a text-based peel alone must not decide after the reply was muted.
     playback_stop_text: str | None = None
+    playback_stop_final: ASRResult | None = None
+    protected_input: ProtectedInput | None = None
     # True when ``playback_stop_text`` was stripped behind an echo prefix whose
     # continuation check already cleared it against the assistant line.
     playback_stop_from_echo_strip: bool = False
@@ -138,6 +214,37 @@ class PendingTurn:
     # CROSS_SENTENCE_OVERLAP rejection: in-range timeline text then belongs
     # to the blocking interval and the forced text must win unconditionally.
     live_query_forced_authoritative: bool = False
+
+    def handled_range(self) -> tuple[int | None, int | None]:
+        return self.turn_start_sample, max(self.turn_end_sample or 0, self.turn_endpoint_sample or 0) or None
+
+    def superseded_final(self, result: ASRResult) -> bool:
+        latest = self.last_accepted_final
+        return bool(
+            latest and result.is_final and latest.stream_epoch == result.stream_epoch
+            and latest.task_epoch == result.task_epoch and latest.sentence_id == result.sentence_id
+            and latest.revision > result.revision and latest.capture_start_sample <= result.capture_start_sample
+            and latest.capture_end_sample >= result.capture_end_sample
+        )
+
+    def longer_partial(self, result: ASRResult) -> ASRResult | None:
+        partial = self.pending_partial
+        if (partial is None or (partial.stream_epoch, partial.task_epoch, partial.sentence_id,
+                                partial.capture_start_sample) != (result.stream_epoch, result.task_epoch,
+                                                                 result.sentence_id, result.capture_start_sample)
+                or partial.capture_end_sample <= result.capture_end_sample):
+            return None
+        prefix, longer = _compact(result.text), _compact(partial.text)
+        return partial if prefix and longer.startswith(prefix) and longer != prefix else None
+
+    def revises_playback_stop(self, result: ASRResult) -> bool:
+        pinned = self.playback_stop_final
+        return bool(
+            pinned and self.turn_endpoint_sample == pinned.capture_end_sample
+            and pinned.stream_epoch == result.stream_epoch and pinned.task_epoch == result.task_epoch
+            and pinned.sentence_id == result.sentence_id and pinned.capture_start_sample == result.capture_start_sample
+            and result.revision > pinned.revision and result.capture_end_sample >= pinned.capture_end_sample
+        )
 
     def restart_endpoint_bounds(self, grace_s: float) -> None:
         """Start a moved endpoint's grace and absolute tail bound over.
@@ -224,6 +331,8 @@ class PendingTurn:
         self.pending_turn_onset_floor = None
         self.playback_followup_endpoint_sample = None
         self.playback_stop_text = None
+        self.playback_stop_final = None
+        self.protected_input = None
         self.playback_stop_from_echo_strip = False
         self.conversation_close_text = None
         self.content_barge_in = False
