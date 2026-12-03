@@ -225,25 +225,220 @@ def test_bridge_startup_and_environment_verifier_reject_invalid_project_mapping(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("end", [None, 0.04, 5.0, -0.1, float("nan"), True])
-async def test_readiness_uses_dotenv_protocol_and_requires_real_word_timing(
-    monkeypatch, tmp_path, end
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        [b"\x01\x00" * 960, b"\x02\x00" * 960],
+        [b"\x00\x00" * 480, b"\x02\x00" * 960],
+    ],
+)
+async def test_readiness_uses_dotenv_protocol_without_subtitles_and_accepts_nonzero_pcm(
+    monkeypatch, tmp_path, chunks
 ):
-    from scripts.provider_smoke_test import smoke_doubao
+    from scripts.provider_smoke_test import SMOKE_MARKER, smoke_doubao
 
     settings(monkeypatch)
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").write_text("DOUBAO_TTS_PROTOCOL=3.0\n")
     monkeypatch.delenv("DOUBAO_TTS_PROTOCOL")
+    seen_init: dict[str, object] = {}
+
+    async def handler(ws):
+        seen_init.update(json.loads(await ws.recv()))
+        await ws.send('{"event":"ready"}')
+        assert json.loads(await ws.recv())["event"] == "text"
+        assert json.loads(await ws.recv())["event"] == "close"
+        for chunk in chunks:
+            await ws.send(json.dumps({"event": "audio", "audio": base64.b64encode(chunk).decode()}))
+        await ws.send('{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}')
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(
+            seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        )
+        samples = await smoke_doubao()
+        assert seen_init["enable_subtitle"] is False
+        assert len(samples) == 1
+        pcm_16k, expected_markers, forbidden_markers = samples[0]
+        assert pcm_16k and len(pcm_16k) % 2 == 0 and any(pcm_16k)
+        assert expected_markers == (SMOKE_MARKER,)
+        assert forbidden_markers == ()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("mode", "exc_type", "match"),
+    [
+        ("no_audio", TTSUnavailableError, "invalid_pcm"),
+        ("empty_audio", TTSUnavailableError, "invalid_pcm"),
+        ("all_zero_pcm", ValueError, "silent PCM"),
+        ("odd_byte_pcm", TTSUnavailableError, "invalid_pcm"),
+        ("premature_close", TTSUnavailableError, "connection_error"),
+        ("missing_closed", TTSUnavailableError, "connection_error"),
+    ],
+)
+async def test_readiness_3_0_rejects_missing_silent_or_incomplete_pcm(
+    monkeypatch, mode, exc_type, match
+):
+    from scripts.provider_smoke_test import smoke_doubao
+
+    configured = settings(monkeypatch)
+
+    async def handler(ws):
+        assert json.loads(await ws.recv())["enable_subtitle"] is False
+        await ws.send('{"event":"ready"}')
+        assert json.loads(await ws.recv())["event"] == "text"
+        assert json.loads(await ws.recv())["event"] == "close"
+        if mode == "no_audio":
+            await ws.send(
+                '{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}'
+            )
+        elif mode == "empty_audio":
+            await ws.send(json.dumps({"event": "audio", "audio": ""}))
+            await ws.send(
+                '{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}'
+            )
+        elif mode == "all_zero_pcm":
+            await ws.send(
+                json.dumps({"event": "audio", "audio": base64.b64encode(bytes(1920)).decode()})
+            )
+            await ws.send(
+                '{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}'
+            )
+        elif mode == "odd_byte_pcm":
+            await ws.send(
+                json.dumps({"event": "audio", "audio": base64.b64encode(b"\x01\x00\x02").decode()})
+            )
+            await ws.send(
+                '{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}'
+            )
+        elif mode == "premature_close":
+            await ws.send(
+                json.dumps({"event": "audio", "audio": base64.b64encode(b"\x01\x00" * 960).decode()})
+            )
+            await ws.close()
+        elif mode == "missing_closed":
+            await ws.send(
+                json.dumps({"event": "audio", "audio": base64.b64encode(b"\x01\x00" * 960).decode()})
+            )
+            await ws.send(
+                '{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_FLUSHED"}'
+            )
+            await ws.close()
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(
+            seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        )
+        with pytest.raises(exc_type, match=match):
+            await smoke_doubao(configured)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("transcript", "expected_exit", "expected_output"),
+    [
+        ("你好，这是语音测试。", 0, "provider_smoke_test PASS: VolcASR, DeepSeek, Doubao"),
+        ("你好，这是普通内容。", 1, "provider_smoke_test FAIL: AssertionError: Volc ASR final mismatch"),
+    ],
+)
+async def test_provider_smoke_main_3_0_verifies_asr_marker_hit_and_miss(
+    monkeypatch, capsys, transcript, expected_exit, expected_output
+):
+    from scripts import provider_smoke_test
+    from services.agent.src.providers.funasr_protocol import FunASRSentence, FunASRServerEvent
+
+    settings(monkeypatch)
+    monkeypatch.setenv("OFFLINE_MOCK", "false")
+    monkeypatch.setenv("MEMORIA_PROVIDER_SMOKE_REQUIRED", "true")
+    monkeypatch.setenv("ASR_PROVIDER", "volc")
+    monkeypatch.setenv("VOLC_ASR_APP_ID", "synthetic-app")
+    monkeypatch.setenv("VOLC_ASR_ACCESS_TOKEN", "synthetic-token")
+    monkeypatch.setenv("SENSEVOICE_URL", "http://127.0.0.1:9/transcribe")
+    monkeypatch.setenv("DASHSCOPE_API_KEY", "synthetic-dashscope")
+    monkeypatch.setenv("LLM_PROVIDER", "bailian_deepseek")
+    monkeypatch.delenv("LIVE_SEARCH_QWEN_ENABLED", raising=False)
+
+    received_pcm = bytearray()
+
+    class FakeVolcASRSession:
+        def __init__(self, _cfg):
+            self.events: asyncio.Queue[FunASRServerEvent] = asyncio.Queue()
+
+        async def connect(self) -> None:
+            return None
+
+        async def send_pcm(self, chunk: bytes) -> None:
+            received_pcm.extend(chunk)
+
+        async def rotate_task(self) -> None:
+            await self.events.put(
+                FunASRServerEvent(
+                    event="result-generated",
+                    task_id="synthetic-task",
+                    sentence=FunASRSentence(
+                        sentence_id=1,
+                        text=transcript,
+                        begin_ms=0,
+                        end_ms=500,
+                        sentence_end=True,
+                        heartbeat=False,
+                        words=(),
+                    ),
+                )
+            )
+            await self.events.put(
+                FunASRServerEvent(event="task-finished", task_id="synthetic-task")
+            )
+
+        async def aclose(self) -> None:
+            return None
+
+    async def fake_llm() -> str:
+        return "DeepSeek"
+
+    async def fast_sleep(_delay: float) -> None:
+        return None
+
+    async def handler(ws):
+        assert json.loads(await ws.recv())["enable_subtitle"] is False
+        await ws.send('{"event":"ready"}')
+        assert json.loads(await ws.recv())["event"] == "text"
+        assert json.loads(await ws.recv())["event"] == "close"
+        await ws.send(
+            json.dumps({"event": "audio", "audio": base64.b64encode(b"\x01\x00" * 1200).decode()})
+        )
+        await ws.send('{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}')
+
+    monkeypatch.setattr(provider_smoke_test, "VolcASRSession", FakeVolcASRSession)
+    monkeypatch.setattr(provider_smoke_test, "smoke_llm", fake_llm)
+    monkeypatch.setattr(provider_smoke_test.asyncio, "sleep", fast_sleep)
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(
+            seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        )
+        rc = await provider_smoke_test.main()
+        out = capsys.readouterr().out
+        assert rc == expected_exit
+        assert expected_output in out
+        assert len(received_pcm) > 0 and len(received_pcm) % 2 == 0 and any(received_pcm)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("end", [None, 0.04, 0.6025, 5.0, -0.1, float("nan"), True])
+async def test_optional_strict_alignment_still_requires_real_word_timing(monkeypatch, end):
+    from services.agent.src.providers.seed_tts3_smoke import synthesize
+
+    configured = settings(monkeypatch)
+    pcm = b"\x01\x00" * 960
 
     async def handler(ws):
         assert json.loads(await ws.recv())["enable_subtitle"] is True
         await ws.send('{"event":"ready"}')
         assert json.loads(await ws.recv())["event"] == "text"
         assert json.loads(await ws.recv())["event"] == "close"
-        await ws.send(
-            json.dumps({"event": "audio", "audio": base64.b64encode(bytes(1920)).decode()})
-        )
+        await ws.send(json.dumps({"event": "audio", "audio": base64.b64encode(pcm).decode()}))
         if end:
             await ws.send(
                 json.dumps(
@@ -260,10 +455,11 @@ async def test_readiness_uses_dotenv_protocol_and_requires_real_word_timing(
             seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
         )
         if end == 0.04:
-            assert (await smoke_doubao())[0][0]
+            delivered, frames = await synthesize(configured, "语音测试。", require_alignment=True)
+            assert delivered == pcm and frames > 0
         else:
             with pytest.raises(TTSUnavailableError, match="invalid_alignment"):
-                await smoke_doubao()
+                await synthesize(configured, "语音测试。", require_alignment=True)
 
 
 @pytest.mark.asyncio
