@@ -162,7 +162,7 @@ async def _smoke_pass_line(
     else:
         monkeypatch.setenv("LIVE_SEARCH_QWEN_ENABLED", search_value)
 
-    async def fake_doubao() -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
+    async def fake_doubao(_settings: object) -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
         return [(b"\x00\x00", ("测试",), ())]
 
     async def fake_realtime_search(_settings: object) -> None:

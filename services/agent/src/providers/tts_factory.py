@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -66,6 +66,56 @@ def doubao_fallback_speaker(settings: Any) -> str:
     return configured or DOUBAO_TTS_FALLBACK_SPEAKER
 
 
+def _seed_tts_factory(settings: Any, *, backup_voice: str | None = None) -> Callable[[], Any]:
+    from services.agent.src.providers.doubao_tts import DoubaoTTSConfig
+    from services.agent.src.providers.doubao_voice_catalog import (
+        DEFAULT_VOICE_PROFILE,
+        DOUBAO_TTS_MODEL,
+        resolve_approved_voice,
+    )
+    from services.agent.src.providers.seed_tts3 import SeedConfig, SeedTTS
+
+    seed = SeedConfig.parse(settings.doubao_tts3_api_key.get_secret_value(),
+                            settings.doubao_tts3_voice_map.get_secret_value())
+    profile = getattr(settings, "doubao_tts_voice_profile", DEFAULT_VOICE_PROFILE)
+    approved = resolve_approved_voice(profile_id=profile, model=DOUBAO_TTS_MODEL)
+    explicit = getattr(settings, "doubao_tts_speaker", "") or approved
+    if not approved or explicit != approved:
+        raise ValueError("Seed TTS requires an approved logical voice")
+    policy = DoubaoTTSConfig(
+        speaker=backup_voice or approved,
+        voice_profile=profile,
+        style_control_enabled=backup_voice is None and
+        os.getenv("DOUBAO_TTS_STYLE_CONTROL_ENABLED", "false").lower() == "true",
+    )
+    if policy.speaker not in seed.voices:
+        raise ValueError("baseline voice missing from DOUBAO_TTS3_VOICE_MAP")
+    return lambda: SeedTTS(seed, policy)
+
+
+def validate_seed_settings(settings: Any) -> None:
+    if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0":
+        backup = doubao_fallback_speaker(settings) if _active_provider(settings) == "stepfun_primary" else None
+        _seed_tts_factory(settings, backup_voice=backup)
+
+
+def standalone_doubao_factory(settings: Any) -> Callable[[], Any]:
+    from services.agent.src.observability.metrics import GLOBAL_METRICS
+    from services.agent.src.providers.doubao_tts import DoubaoTTS, DoubaoTTSConfig
+
+    if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0":
+        return _seed_tts_factory(settings)
+    config = DoubaoTTSConfig.from_env()
+    if getattr(settings, "environment", "development") == "production":
+        if not (config.api_key.strip() or (config.app_id.strip() and config.access_token.strip())):
+            raise ValueError("production media provider missing required config: DOUBAO_TTS_AUTH")
+        if not config.speaker.strip():
+            raise ValueError("production media provider missing required config: DOUBAO_TTS_SPEAKER")
+        if not config.ws_url.startswith("wss://"):
+            raise ValueError("production media providers require WSS endpoints")
+    return lambda: DoubaoTTS(replace(config), metrics=GLOBAL_METRICS)
+
+
 def build_doubao_backup(settings: Any) -> Any:
     """Doubao backup for main/backup mode; it must not use the pure-Doubao voice.
 
@@ -95,6 +145,8 @@ def build_doubao_backup(settings: Any) -> Any:
             "DOUBAO_TTS_FALLBACK_SPEAKER must be the product's female backup "
             "voice, not a male preset"
         )
+    if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0":
+        return _seed_tts_factory(settings, backup_voice=speaker)()
     config = replace(
         DoubaoTTSConfig.from_env(),
         speaker=speaker,
@@ -129,20 +181,22 @@ def tts_runtime_descriptor(settings: Any) -> AigcTtsDescriptor:
     """Vendor/engine facts for the AIGC round log; no text, no secrets."""
 
     provider = _active_provider(settings)
+    from services.agent.src.providers.seed_tts3 import MODEL
+
+    doubao_engine = (MODEL if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0"
+                     else str(getattr(settings, "doubao_tts_resource_id", DOUBAO_TTS_RESOURCE_ID)))
     if provider == "stepfun_primary":
         return AigcTtsDescriptor(
             provider="stepfun",
             engine=str(getattr(settings, "stepfun_tts_model", STEPFUN_TTS_MODEL)),
             voice=str(getattr(settings, "stepfun_tts_voice", STEPFUN_TTS_VOICE)),
             fallback_provider="volcengine_doubao",
-            fallback_engine=str(
-                getattr(settings, "doubao_tts_resource_id", DOUBAO_TTS_RESOURCE_ID)
-            ),
+            fallback_engine=doubao_engine,
             fallback_voice=doubao_fallback_speaker(settings),
         )
     return AigcTtsDescriptor(
         provider="volcengine_doubao",
-        engine=str(getattr(settings, "doubao_tts_resource_id", DOUBAO_TTS_RESOURCE_ID)),
+        engine=doubao_engine,
         voice=str(getattr(settings, "doubao_tts_voice_profile", "")),
     )
 
@@ -168,6 +222,8 @@ def _build_realtime_tts(settings: Any) -> Any:
             )
         from services.agent.src.providers.doubao_tts import DoubaoTTS
 
+        if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0":
+            return _seed_tts_factory(settings)()
         return DoubaoTTS.from_env()
     if provider == "stepfun_primary":
         from services.agent.src.providers.tts_failover import (

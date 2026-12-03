@@ -86,7 +86,7 @@ async def test_provider_smoke_runs_doubao_funasr_and_llm_without_network(
     monkeypatch.setenv("LLM_PROVIDER", "bailian_deepseek")
     calls: list[str] = []
 
-    async def fake_doubao() -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
+    async def fake_doubao(_settings: object) -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
         calls.append("doubao")
         return [(b"\x00\x00", ("测试",), ())]
 
@@ -134,7 +134,7 @@ async def test_provider_smoke_skips_realtime_search_when_the_switch_is_off(
     monkeypatch.setenv("LLM_PROVIDER", "bailian_deepseek")
     calls: list[str] = []
 
-    async def fake_doubao() -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
+    async def fake_doubao(_settings: object) -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
         calls.append("doubao")
         return [(b"\x00\x00", ("测试",), ())]
 

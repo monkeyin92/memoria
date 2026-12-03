@@ -67,6 +67,8 @@ assert callable(builder), "production media session factory is not callable"
 # its adapters lazily as well.
 from services.agent.src.providers.openai_chat import OpenAIChatModel  # noqa: F401
 from services.agent.src.providers.doubao_tts import DoubaoTTS  # noqa: F401
+from services.agent.src.providers.seed_tts3_smoke import synthesize as seed_smoke
+assert callable(seed_smoke), "Seed 3.0 smoke is missing"
 from services.agent.src.providers.cosyvoice_tts import CosyVoiceTTS  # noqa: F401
 from services.agent.src.providers.funasr_stt import FunASRSession  # noqa: F401
 from services.agent.src.reply_pipeline import ReplyPipeline  # noqa: F401

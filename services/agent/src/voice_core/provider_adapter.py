@@ -1197,8 +1197,8 @@ def build_production_provider_factory(
     """
 
     from services.agent.src.observability.metrics import GLOBAL_METRICS
-    from services.agent.src.providers.doubao_tts import DoubaoTTS, DoubaoTTSConfig
     from services.agent.src.providers.funasr_stt import FunASRConfig
+    from services.agent.src.providers.tts_factory import standalone_doubao_factory
     from services.agent.src.providers.volc_asr import VolcASRConfig
 
     orchestrated_reference = os.getenv(
@@ -1223,17 +1223,10 @@ def build_production_provider_factory(
     asr_config = FunASRConfig.from_env()
     asr_provider = settings.asr_provider
     asr_text_debug_subjects = AsrTextDebugSubjects.from_env()
-    tts_config = DoubaoTTSConfig.from_env()
+    make_tts = standalone_doubao_factory(settings)
     if getattr(settings, "environment", "development") == "production":
-        doubao_auth = tts_config.api_key.strip() or (
-            tts_config.app_id.strip() and tts_config.access_token.strip()
-        )
-        required: list[tuple[str, object]] = [
-            ("DOUBAO_TTS_AUTH", doubao_auth),
-            ("DOUBAO_TTS_WS_URL", tts_config.ws_url.strip()),
-            ("DOUBAO_TTS_SPEAKER", tts_config.speaker.strip()),
-        ]
         asr_endpoints: list[str] = []
+        required: list[tuple[str, object]] = []
         dashscope_required = asr_provider == "funasr" or (
             asr_provider == "volc" and ASRFailoverConfig.from_env().tertiary == "dashscope_funasr"
         )
@@ -1259,13 +1252,11 @@ def build_production_provider_factory(
             raise ValueError(
                 f"production media provider missing required config: {', '.join(missing)}"
             )
-        if any(not url.startswith("wss://") for url in asr_endpoints) or not (
-            tts_config.ws_url.startswith("wss://")
-        ):
+        if any(not url.startswith("wss://") for url in asr_endpoints):
             raise ValueError("production media providers require WSS endpoints")
     adapter_config = ExistingVoiceProviderConfig(
         sample_rate=asr_config.sample_rate,
-        output_sample_rate=tts_config.sample_rate,
+        output_sample_rate=24000,
     )
     # Built once so the failover breaker is process-wide, not per session.
     asr_session_factory = build_asr_session_factory(
@@ -1290,7 +1281,7 @@ def build_production_provider_factory(
             asr_text_debug_subjects=asr_text_debug_subjects,
             speech_synthesis=cast(
                 SpeechSynthesisHandler,
-                DoubaoTTS(replace(tts_config), metrics=GLOBAL_METRICS),
+                make_tts(),
             ),
             config=adapter_config,
             metrics=GLOBAL_METRICS,
