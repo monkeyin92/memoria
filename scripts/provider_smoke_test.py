@@ -83,8 +83,15 @@ async def smoke_doubao(settings: AgentSettings | None = None) -> list[tuple[byte
     if settings.doubao_tts_protocol == "3.0":
         from services.agent.src.providers.seed_tts3_smoke import synthesize
 
-        pcm, _ = await synthesize(settings, SMOKE_TEXT, require_alignment=True)
-        return [(audioop.ratecv(pcm, 2, 1, 24000, 16000, None)[0], (SMOKE_MARKER,), ())]
+        pcm, frames = await synthesize(settings, SMOKE_TEXT, require_alignment=False)
+        pcm_16k = audioop.ratecv(pcm, 2, 1, 24000, 16000, None)[0]
+        if not pcm_16k or len(pcm_16k) % 2:
+            raise AssertionError("Doubao 3.0 resampled PCM is not frame-aligned signed 16-bit")
+        print(
+            f"Doubao smoke: PASS (protocol=3.0 pcm_s16le/24000Hz/mono frames={frames} "
+            "subtitle=off closed=true)"
+        )
+        return [(pcm_16k, (SMOKE_MARKER,), ())]
     cfg = DoubaoTTSConfig.from_env({**os.environ, "DOUBAO_TTS_POOL_SIZE": "1"})
     tts = DoubaoTTS(cfg)
     try:

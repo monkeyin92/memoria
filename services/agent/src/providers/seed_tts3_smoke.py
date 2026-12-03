@@ -22,14 +22,23 @@ async def synthesize(
             stream.push_text(text)
             stream.end_input()
             async for event in stream:
+                if final:
+                    raise ValueError("unexpected audio after final frame")
                 frame = event.frame
-                if frame.sample_rate != SAMPLE_RATE or frame.num_channels != 1 or not frame.data:
+                if (
+                    frame.sample_rate != SAMPLE_RATE
+                    or frame.num_channels != 1
+                    or not frame.data
+                    or len(frame.data) % 2
+                ):
                     raise ValueError("invalid PCM format")
                 frames += 1
                 pcm.extend(frame.data)
                 final = event.is_final
         if not final or not frames or len(pcm) % 2:
             raise ValueError("missing complete PCM delivery")
+        if not any(pcm):
+            raise ValueError("silent PCM delivery")
         return bytes(pcm), frames
     finally:
         await engine.aclose()
