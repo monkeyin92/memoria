@@ -4,6 +4,10 @@
 # Gates: devicetest/r02_gates.py. Fixed word lists: devicetest/build_r02_scenarios.py
 # (source: Notion R02 card and the 内测准入门禁 v1 page; do not substitute words).
 # Receipts: devicetest/r02-<stamp>/ and outputs/acceptance/run-<stamp>-r02-<suite>/.
+# For Suite C, --content-onsets FILE imports room-recorder measurements when
+# the suite finishes. The recorder timestamps the replacement's audible onset
+# in Unix seconds on the stimulus Mac and attaches its verified delivery ID.
+# See scripts/voice_soak_evidence.py --help for the per-trial JSON fields.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$ROOT"
@@ -16,6 +20,7 @@ PORT=""
 BANK="outputs/voice-bank"
 CANDIDATE="memoria-agent:20261106-card5-committed-boundary-v1"
 REM=memoria-prod
+CONTENT_ONSETS=""
 while (($#)); do
   case "$1" in
     --volume) VOLUME="${2:-}"; shift 2 ;;
@@ -23,6 +28,7 @@ while (($#)); do
     --candidate) CANDIDATE="${2:-}"; shift 2 ;;
     --port) PORT="${2:-}"; shift 2 ;;
     --bank) BANK="${2:-}"; shift 2 ;;
+    --content-onsets) CONTENT_ONSETS="${2:?missing measurement path}"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -157,7 +163,14 @@ PYRESET
   kill -9 "$LOGGER_PID" 2>/dev/null
   wait "$LOGGER_PID" 2>/dev/null || true
 
-  uv run --no-project python scripts/voice_soak_evidence.py "$out" >"$RUN/evidence-${suite}.json" 2>"$RUN/evidence-${suite}.err" || true
+  evidence_args=("$out")
+  if [[ "$suite" == c && -n "$CONTENT_ONSETS" ]]; then
+    evidence_args+=(--import-content-onsets "$CONTENT_ONSETS")
+  fi
+  if ! uv run --no-project python scripts/voice_soak_evidence.py "${evidence_args[@]}" >"$RUN/evidence-${suite}.json" 2>"$RUN/evidence-${suite}.err"; then
+    FAILED+=" $suite(evidence)"
+    continue
+  fi
   uv run --no-project python scripts/voice_soak_verdict.py "$out" >"$RUN/verdict-${suite}.txt" 2>&1 || true
   uv run --no-project python scripts/voice_soak_pack.py "$out" >"$RUN/pack-${suite}.txt" 2>&1 || true
   if uv run --no-project python -m devicetest.r02_gates "$out" --suite "$suite" \

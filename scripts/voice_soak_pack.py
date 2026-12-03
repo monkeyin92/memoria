@@ -16,7 +16,7 @@ import sys
 import tarfile
 from pathlib import Path
 
-LOG_NAMES = ("timeline.jsonl", "serial.log", "bridge.log", "edge.log", "control.log")
+LOG_NAMES = ("timeline.jsonl", "serial.log", "bridge.log", "edge.log", "control.log", "content-onsets.json")
 
 
 def pack_run(run: Path, dest: Path | None = None) -> Path:

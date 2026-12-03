@@ -122,7 +122,7 @@ def _context(
         pending=PendingTurn(),
         last_playback_end_sample=160_000,
         output=SimpleNamespace(assistant_text="小刺猬回到家。", output_owner=None),
-        runtime=SimpleNamespace(assistant_speaking=True),
+        runtime=SimpleNamespace(assistant_speaking=True, speech_timeline=SimpleNamespace(committed_sample=0)),
     )
 
 

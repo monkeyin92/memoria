@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
+from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,14 +21,15 @@ from typing import Any
 
 FIELDS = re.compile(r"\b(\w+)=([^\s]*)")
 DELIVERY = re.compile(
-    r"(?P<session>[^/\s]+)/epoch-\d+/turn-(?P<turn>\d+)"
-    r"/generation-(?P<generation>\d+)/tool-\d+"
+    r"(?P<session>[^/\s]+)/epoch-(?P<epoch>\d+)/turn-(?P<turn>\d+)"
+    r"/generation-(?P<generation>\d+)/tool-(?P<tool>\d+)"
 )
 START_TOLERANCE_S = 2.0
 # Fastest observed spoken stop: ~1.4 s clip, final ~0.33 s later, then the stop.
 # A clip that starts with less playback left cannot win the race against the end.
 MIN_PLAYBACK_LEFT_FOR_STOP_S = 2.5
 MIN_SILENCE_WINDOW_S = 5.0
+CONTENT_ONSETS = "content-onsets.json"
 UNVERIFIABLE_STOP_REASONS = frozenset(
     {"interrupt_started_after_playback", "interrupt_too_late_to_stop"}
 )
@@ -239,6 +242,89 @@ def assess_post_stop_silence(
     return result
 
 
+def _first_content_answer(
+    events: list[tuple[float, str, dict[str, str]]],
+    device: list[tuple[float, str, dict[str, str]]],
+    old: re.Match[str],
+    attempt: Mapping[str, Any],
+    returned: float,
+) -> dict[str, Any]:
+    """Match playout independently of first-syllable timing.
+
+    A room recorder may attach first_answer_output to the trial once it has
+    identified the replacement's acoustic onset on the stimulus host clock.
+    Serial-only trials establish delivery but cannot measure this latency.
+    """
+    receipt: dict[str, Any] = {
+        "first_answer_complete": False,
+        "first_answer_delivery_id": None,
+        "next_first_syllable_s": None,
+    }
+    speaking = attempt.get("next_speak_ts")
+    answer_return = attempt.get("next_return_ts")
+    speech_end = attempt.get("interrupt_end_ts")
+    if not all(isinstance(stamp, (int, float)) and not isinstance(stamp, bool)
+               for stamp in (speaking, answer_return, speech_end)):
+        return receipt
+    interrupt_start = attempt["interrupt_start_ts"]
+    if not interrupt_start <= returned <= speaking <= answer_return:
+        return receipt
+    starts = [(at, row) for at, kind, row in device if kind == "start"
+              and interrupt_start <= at <= answer_return and row.get("generation") != old["generation"]]
+    if not starts:
+        return receipt
+    first, frame = min(starts, key=lambda pair: pair[0])
+    if frame.get("seq") != "0" or abs(first - speaking) > 1:
+        return receipt
+    ids = {
+        row["delivery_id"] for at, kind, row in events
+        if kind == "delivery" and row.get("event") == "first_frame_sent"
+        and abs(at - first) <= START_TOLERANCE_S and row.get("session") == old["session"]
+        and (new := DELIVERY.fullmatch(row.get("delivery_id", "")))
+        and new["session"] == old["session"] and new["epoch"] == old["epoch"]
+        and int(new["turn"]) == int(old["turn"]) + 1 and new["generation"] == frame.get("generation")
+        and int(new["generation"]) > int(old["generation"])
+    }
+    if len(ids) != 1:
+        return receipt
+    delivery_id = ids.pop()
+    receipt["first_answer_delivery_id"] = delivery_id
+    ends = [
+        (at, row) for at, kind, row in events
+        if kind == "delivery" and row.get("session") == old["session"]
+        and row.get("delivery_id") == delivery_id and row.get("terminal")
+    ]
+    if not ends or any(
+        row.get("terminal_reason") != "playback_completed" or row.get("terminal") != "playback_ended"
+        or row.get("actual_heard") != "True" or row.get("playback_ended") != "True" for _, row in ends
+    ):
+        return receipt
+    last = min(at for at, _ in ends)
+    device_ends = [
+        at for at, kind, row in device
+        if kind == "end" and row.get("generation") == frame["generation"] and at >= first
+        and abs(at - last) <= START_TOLERANCE_S and abs(at - answer_return) <= 1
+        and row.get("first_output") == "yes"
+        and row.get("output_frames", "").isdigit() and int(row["output_frames"]) > 0
+    ]
+    if not device_ends:
+        return receipt
+    device_window_end = max(max(device_ends), answer_return)
+    if any(kind == "start" and interrupt_start <= at <= device_window_end
+           and (row.get("generation") != frame["generation"] or at != first)
+           for at, kind, row in device):
+        return receipt
+    receipt.update(first_answer_complete=True, first_answer_frame_received_ts=first)
+    output = attempt.get("first_answer_output")
+    if (isinstance(output, Mapping) and output.get("delivery_id") == delivery_id
+            and output.get("clock") == "stimulus_host" and output.get("source") == "room_audio_onset"):
+        onset = output.get("host_ts")
+        if (isinstance(onset, (float, int)) and not isinstance(onset, bool)
+                and max(interrupt_start, first - 1) <= onset <= min(answer_return, min(device_ends))):
+            receipt["next_first_syllable_s"] = round(max(0, onset - speech_end), 3)
+    return receipt
+
+
 def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) -> dict[str, Any]:
     result: dict[str, Any] = {
         "stop_evidence_version": 2,
@@ -379,11 +465,43 @@ def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) ->
         result["stop_delay_from_speech_end_s"] = round(returned - speech_end, 3)
     else:
         result["stop_delay_from_speech_end_s"] = None
+    if attempt.get("content_handoff_version") == 1:
+        result.update(_first_content_answer(events, device, identity, attempt, returned))
+        result["old_playout_stopped"] = True
+        if {fields.get("cause") for _, fields in stops} != {"media_content_barge_in"}:
+            return finish("wrong_content_route", False)
+        if not result["first_answer_complete"]:
+            return finish("incomplete_first_content_answer", False)
     return finish("spoken_stop_and_device_playout", True)
 
 
+def read_content_onsets(data: bytes, trials: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate field in Suite C onset measurement")
+        return fields
+
+    entries = json.loads(data, object_pairs_hook=unique_fields)
+    if not isinstance(entries, list):
+        raise ValueError("content onset evidence must be a JSON array")
+    recorded = Counter(row.get("tag") for row in trials
+                       if row.get("kind") == "reply" and row.get("content_handoff_version") == 1)
+    onsets = {}
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != {"tag", "delivery_id", "clock", "source", "host_ts"}
+                or not isinstance(entry["tag"], str) or not re.fullmatch(r"(?:t\d{3}-)?content-\d{2}", entry["tag"])
+                or recorded[entry["tag"]] != 1 or entry["tag"] in onsets or not isinstance(entry["delivery_id"], str)
+                or not DELIVERY.fullmatch(entry["delivery_id"]) or entry["source"] != "room_audio_onset"
+                or entry["clock"] != "stimulus_host" or type(entry["host_ts"]) not in (int, float)
+                or not math.isfinite(entry["host_ts"])):
+            raise ValueError("invalid or duplicate Suite C onset measurement")
+        onsets[entry["tag"]] = entry
+    return onsets
+
+
 def audit_interruptions(
-    rows: list[dict[str, Any]], bridge: str, serial: str
+    rows: list[dict[str, Any]], bridge: str, serial: str, *, onsets: Mapping[str, Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Reassess without trusting or rewriting historical `stopped` fields.
 
@@ -398,6 +516,8 @@ def audit_interruptions(
         if row.get("kind") != "reply" or not row.get("interrupted"):
             continue
         attempt = dict(row)
+        if onsets is not None:
+            attempt["first_answer_output"] = onsets.get(row["tag"])
         speech_end = said.get(row["tag"], {}).get("ts")
         latency = row.get("latency_s")
         if (
@@ -428,12 +548,28 @@ def main(argv: list[str] | None = None) -> int:
         description="Reassess recorded stops offline; never contacts a device or server."
     )
     parser.add_argument("run", type=Path)
+    parser.add_argument("--import-content-onsets", type=Path,
+                        help="save measured room onsets from this run before scoring (JSON array of "
+                             "exact recorded trial tag, delivery_id, clock=stimulus_host, source=room_audio_onset, "
+                             "host_ts in Unix seconds)")
     args = parser.parse_args(argv)
     paths = {name: args.run / name for name in ("timeline.jsonl", "bridge.log", "serial.log")}
     if not paths["timeline.jsonl"].is_file():
         parser.error("run must contain timeline.jsonl")
+    onset_path = args.run / CONTENT_ONSETS
     data = {name: path.read_bytes() if path.exists() else b"" for name, path in paths.items()}
     rows = [json.loads(line) for line in data["timeline.jsonl"].splitlines() if line.strip()]
+    onsets = None
+    if args.import_content_onsets or onset_path.is_file():
+        try:
+            raw = (args.import_content_onsets or onset_path).read_bytes()
+            onsets = read_content_onsets(raw, rows)
+            if args.import_content_onsets:
+                with onset_path.open("xb") as target:
+                    target.write(raw)
+            data[CONTENT_ONSETS] = raw
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
     report = {
         "schema_version": "voice-soak-stop-v3",
         "run": str(args.run),
@@ -445,6 +581,7 @@ def main(argv: list[str] | None = None) -> int:
             rows,
             data["bridge.log"].decode("utf-8", "replace"),
             data["serial.log"].decode("utf-8", "replace"),
+            onsets=onsets,
         ),
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))

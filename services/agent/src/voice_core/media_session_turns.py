@@ -15,9 +15,8 @@ from services.agent.src.observability.metrics import MetricsRegistry
 from services.agent.src.orchestration.conversation_projection import ProjectionPatch
 from services.agent.src.voice_core.asr_stream_supervisor import ASRAcceptDecision
 from services.agent.src.voice_core.grpc_bridge import MediaBridgeGrpcServer
-from services.agent.src.voice_core.media_session_turns_close import (
-    MediaTurnConversationCloseMixin,
-)
+from services.agent.src.voice_core.media_session_pending_turn import PROTECTED_RETIREMENTS
+from services.agent.src.voice_core.media_session_turns_close import MediaTurnConversationCloseMixin
 from services.agent.src.voice_core.media_session_types import (
     DelegationOutputState,
     OutputDispatchResult,
@@ -1151,15 +1150,16 @@ class MediaTurnEndpointMixin(MediaTurnConversationCloseMixin):
         # Direct/fallback commits share the endpoint deadline; rearming never extends it.
         self._arm_endpoint_tail_timeout(context, endpoint_sample)
         previous_fence = context.output.playback.current_fence or context.runtime.fence
+        held_input = context.pending.protected_input
+        stream_epoch = context.stream_epoch
         fence, reason = await self.commit_user_turn(
             context.identity.session_id,
-            stream_epoch=context.stream_epoch,
+            stream_epoch=stream_epoch,
             start_sample=start_sample,
             end_sample=commit_end,
             retire_sample=retire_sample,
             provider_final_missing=provider_final_missing,
         )
-        # The range is consumed even when Router routes it to a low-risk control action.
         prepare_retryable = (
             reason == "provider_prepare_failed" and context.projection.provisional is not None
         )
@@ -1174,16 +1174,19 @@ class MediaTurnEndpointMixin(MediaTurnConversationCloseMixin):
             context, endpoint_sample, provider_final_missing=provider_final_missing
         ):
             return await self._commit_pending_turn(context, provider_final_missing=True)
-        if reason != "empty_media_turn" and not prepare_retryable:
+        if reason in PROTECTED_RETIREMENTS:
+            same_input = held_input is not None and held_input.still_pending(context)
+        else:
+            same_input = (stream_epoch, start_sample, endpoint_sample) == (
+                context.stream_epoch, context.pending.turn_start_sample, context.pending.turn_endpoint_sample
+            )
+        if same_input and reason != "empty_media_turn" and not prepare_retryable:
             self._clear_pending_turn_state(context)
         if fence is None:
-            # Pure control/enrol/guarded utterances are intentionally not sent
-            # to the LLM; ``accept_user_turn`` already routed those centrally.
             if reason not in {"empty_media_turn", "session_not_found"}:
                 logger.info(
                     "media final did not start reply session=%s reason=%s",
-                    context.identity.session_id,
-                    reason,
+                    context.identity.session_id, reason,
                 )
             return reason
         owner = context.output.output_owner
@@ -1201,10 +1204,7 @@ class MediaTurnEndpointMixin(MediaTurnConversationCloseMixin):
                 # barge-in keeps the owner; the delegation claim or normal
                 # reply decides what may still play.
                 cancel_previous = False
-        # A final ASR result can arrive while the previous answer is still
-        # synthesizing.  Wait for that task to release the per-session reply
-        # lock before scheduling the new turn; otherwise ``generate_reply``
-        # sees a locked session and silently drops a valid user turn.
+        # Release the previous reply's lock before dispatching its successor.
         if cancel_previous:
             await self._cancel_reply_task(context, previous_fence)
         if context.closed or context.standby_requested:

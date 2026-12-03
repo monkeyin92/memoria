@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from devicetest.build_r02_scenarios import BACKCHANNEL_WORDS, STOP_WORDS
-from scripts.voice_soak_evidence import audit_interruptions
+from scripts.voice_soak_evidence import CONTENT_ONSETS, audit_interruptions, read_content_onsets
 
 TAG_RE = re.compile(r"^(?:t\d{3}-)?(stop|back)(\d{2})-([a-z0-9-]+)-(\d{2})$")
 CONTENT_RE = re.compile(r"^(?:t\d{3}-)?content-(\d{2})$")
@@ -51,7 +51,10 @@ def _audited_rows(run: Path) -> list[dict[str, Any]]:
     serial_path = run / "serial.log"
     bridge = bridge_path.read_text(encoding="utf-8", errors="replace") if bridge_path.is_file() else ""
     serial = serial_path.read_text(encoding="utf-8", errors="replace") if serial_path.is_file() else ""
-    assessed = audit_interruptions(rows, bridge, serial)
+    onset_path = run / CONTENT_ONSETS
+    assessed = audit_interruptions(rows, bridge, serial, onsets=(
+        read_content_onsets(onset_path.read_bytes(), rows) if onset_path.is_file() else None
+    ))
     return [{**row, **assessed[row["tag"]]} if row.get("tag") in assessed else row for row in rows]
 
 
@@ -150,12 +153,17 @@ def reduce_content(rows: list[dict[str, Any]]) -> dict[str, Any]:
     answer_delays = [float(r["next_first_syllable_s"]) for r in stopped if isinstance(r.get("next_first_syllable_s"), int | float)]
     stop_p90 = nearest_rank_p90(stop_delays)
     answer_p90 = nearest_rank_p90(answer_delays)
+    missing_handoff_onsets = sum(
+        row.get("content_handoff_version") == 1 and row.get("next_first_syllable_s") is None
+        for row in stopped
+    )
     passed = (
         len(scorable) == TRIALS_PER_WORD
         and len(stopped) >= 9
         and stop_p90 is not None
         and stop_p90 <= CONTENT_STOP_LIMIT_S
         and answer_p90 is not None
+        and not missing_handoff_onsets
         and answer_p90 <= CONTENT_ANSWER_LIMIT_S
     )
     return {
@@ -166,6 +174,7 @@ def reduce_content(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "stopped": len(stopped),
         "stop_p90_speech_end_s": stop_p90,
         "answer_p90_s": answer_p90,
+        "missing_handoff_onsets": missing_handoff_onsets,
         "limits": {"stop_p90_s": CONTENT_STOP_LIMIT_S, "answer_p90_s": CONTENT_ANSWER_LIMIT_S, "min_stopped": 9},
         "pass": passed,
     }

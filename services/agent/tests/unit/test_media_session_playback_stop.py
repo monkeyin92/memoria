@@ -537,6 +537,8 @@ async def test_device_question_mid_story_stops_the_reply_and_answers_it() -> Non
     async def script(harness: _StoryHarness) -> None:
         story = await harness.start_story()
         question = "等一下，我想问另一个问题，云是怎么变出来的？"
+        old_frame = harness.last("audio")
+        question_start = harness.sample
         await harness.audio_frames(30, final_text=question)
         await harness.wait_for(lambda: harness.story.reply_calls == 2)
         [effect] = harness.cancel_effects()
@@ -544,8 +546,43 @@ async def test_device_question_mid_story_stops_the_reply_and_answers_it() -> Non
         assert _user_turn_texts(harness.context) == ["给我讲个故事", question]
         assert harness.story.playback_reset_samples == []
         assert not harness.closed()
+        await harness.wait_for(lambda: harness.last("audio").generation_id > story.generation_id)
+        first_answer = harness.runtime.fence
+        answer_frame = harness.last("audio")
+        duplicate = ASRResult(
+            stream_epoch=harness.context.stream_epoch, task_epoch=1, sentence_id="late-terminal",
+            revision=2, capture_start_sample=question_start, capture_end_sample=harness.sample,
+            text=question, is_final=True,
+        )
+        await harness.registry.accept_asr_result(harness.identity.session_id, duplicate)
+        await harness._report_playback(media_pb2.PLAYBACK_EVENT_TYPE_PROGRESS, old_frame)
+        await harness._report_playback(media_pb2.PLAYBACK_EVENT_TYPE_ENDED, answer_frame)
+        await harness.settle()
+        assert harness.runtime.fence == first_answer
+        assert len(harness.cancel_effects()) == 1
+        assert harness.deliveries_for(story)[-1]["terminal_event"] == "preempted"
+        terminal = harness.deliveries_for(first_answer)[-1]
+        assert terminal["actual_heard"] and terminal["playback_ended"]
+        await harness.utterance("为什么水会结成冰？", frames=25)
+        await harness.wait_for(lambda: harness.story.reply_calls == 3)
 
     await _run_story(_device_identity("content-barge-in-question"), script)
+
+
+@pytest.mark.asyncio
+async def test_new_question_can_interrupt_the_first_replacement_while_it_plays() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        story = await harness.start_story()
+        harness.story.story_call = 2
+        await harness.audio_frames(30, final_text="云是怎么形成的？")
+        await harness.wait_for(lambda: harness.last("audio").turn_id > story.turn_id)
+        first_answer = harness.runtime.fence
+        await harness.audio_frames(30, final_text="我还想问，为什么水会结成冰？")
+        await harness.wait_for(lambda: harness.last("audio").turn_id > first_answer.turn_id)
+        assert [effect.turn_id for effect in harness.cancel_effects()] == [story.turn_id, first_answer.turn_id]
+        assert harness.deliveries_for(first_answer)[-1]["terminal_event"] == "preempted"
+
+    await _run_story(_device_identity("new-question-during-replacement"), scenario)
 
 
 @pytest.mark.asyncio

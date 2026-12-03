@@ -10,6 +10,7 @@ for power loss, network loss and playback failure.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any, cast
 
@@ -61,6 +62,169 @@ async def _finish_script(harness: _StoryHarness) -> None:
     await harness.settle()
     await harness.playback_ended()
     await harness.wait_for(lambda: not harness.runtime.assistant_speaking)
+
+
+@pytest.mark.asyncio
+async def test_held_safety_control_is_retired_at_its_original_input_span() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        playing = await harness.start_story()
+        await harness.audio_frames(15, final_text="停一下")
+        await harness.assert_story_still_playing(playing)
+        pending = harness.context.pending
+        endpoint = pending.turn_endpoint_sample
+        assert endpoint is not None
+        assert harness.registry.defer_commit(harness.context, endpoint)
+        await _finish_script(harness)
+        reason = await harness.registry._commit_pending_turn(harness.context)
+        assert reason == "protected_playback_control"
+        assert harness.story.reply_calls == 1
+        assert harness.cancel_effects() == []
+        assert harness.runtime.speech_timeline.committed_sample >= endpoint
+        assert (await harness.registry._commit_pending_turn(harness.context)) == "invalid_pending_media_turn"
+        await harness.utterance("云是怎么变出来的？", frames=25)
+        await harness.wait_for(lambda: harness.story.reply_calls == 2)
+
+    await _run_story(_device_identity("protected-input-owner"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_held_question_plays_after_the_protected_delivery_completes() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        playing = await harness.start_story()
+        await harness.audio_frames(18, final_text="云是怎么变出来的？")
+        await harness.assert_story_still_playing(playing)
+        await _finish_script(harness)
+        await harness.wait_for(lambda: harness.story.reply_calls == 2)
+        answer = harness.runtime.fence
+        await harness.settle()
+        await harness.playback_ended()
+        await harness.settle()
+        for fence in (playing, answer):
+            last = harness.deliveries_for(fence)[-1]
+            assert last["actual_heard"] and last["playback_ended"]
+        assert not harness.cancel_effects()
+
+    await _run_story(_device_identity("protected-question-owner"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_extended_question_clears_pending_after_successful_protected_commit() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        await harness.start_story()
+        await harness.audio_frames(18, final_text="云是怎么变出来的？")
+        context = harness.context
+        pending = context.pending
+        endpoint = pending.turn_endpoint_sample
+        assert endpoint and harness.registry.defer_commit(context, endpoint)
+        await _finish_script(harness)
+        await harness.audio_frames(2)
+        assert pending.protected_input and pending.protected_input.end == endpoint
+        pending.turn_end_sample = pending.turn_endpoint_sample = pending.turn_retire_sample = harness.sample
+        assert await harness.registry._commit_pending_turn(context) is None
+        await harness.wait_for(lambda: harness.story.reply_calls == 2)
+        assert pending.turn_start_sample is pending.turn_endpoint_sample is None
+        assert pending.protected_input is pending.turn_endpoint_timeout_handle is None
+
+    await _run_story(_device_identity("extended-protected-question"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_echo_prefixed_protected_stop_retires_as_control() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        await harness.start_story()
+        await harness.audio_frames(18, final_text="听到你这么说，我很心疼。停一下")
+        context = harness.context
+        endpoint = context.pending.turn_endpoint_sample
+        assert endpoint and harness.registry.defer_commit(context, endpoint)
+        await _finish_script(harness)
+        assert await harness.registry._commit_pending_turn(context) == "protected_playback_control"
+        assert harness.story.reply_calls == 1 and not harness.cancel_effects()
+
+    await _run_story(_device_identity("echo-prefixed-protected-stop"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_auxiliary_generation_preserves_held_question_in_same_turn() -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        playing = await harness.start_story()
+        await harness.audio_frames(18, final_text="云是怎么变出来的？")
+        context = harness.context
+        endpoint = context.pending.turn_endpoint_sample
+        assert endpoint and harness.registry.defer_commit(context, endpoint)
+        await _finish_script(harness)
+        auxiliary = await harness.runtime.begin_media_auxiliary_output(playing)
+        assert auxiliary and auxiliary.turn_id == playing.turn_id and auxiliary != playing
+        assert await harness.registry._commit_pending_turn(context) is None
+        await harness.wait_for(lambda: harness.story.reply_calls == 2)
+
+    await _run_story(_device_identity("auxiliary-held-question"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_retired_control_drops_only_its_owner_when_new_vad_arrives_during_projection(monkeypatch) -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        await harness.start_story()
+        await harness.audio_frames(15, final_text="停一下")
+        context = harness.context
+        endpoint = context.pending.turn_endpoint_sample
+        assert endpoint and harness.registry.defer_commit(context, endpoint)
+        await _finish_script(harness)
+        original = harness.registry._reproject_timeline_range
+        projected, resume = asyncio.Event(), asyncio.Event()
+
+        async def pause(registry, state, **kwargs):
+            await original(state, **kwargs)
+            projected.set()
+            await resume.wait()
+
+        monkeypatch.setattr(type(harness.registry), "_reproject_timeline_range", pause)
+        task = asyncio.create_task(harness.registry._commit_pending_turn(context))
+        try:
+            await asyncio.wait_for(projected.wait(), 1)
+            await harness.vad_start(endpoint + 320)
+            assert context.pending.active_vad_start_sample == endpoint + 320
+        finally:
+            resume.set()
+        assert await task == "protected_playback_control"
+        assert context.pending.protected_input is None
+        assert context.pending.active_vad_start_sample == endpoint + 320
+        assert harness.story.reply_calls == 1 and not harness.cancel_effects()
+
+    await _run_story(_device_identity("new-vad-during-reprojection"), scenario, opening=CRISIS_SELF_SCRIPT.display)
+
+
+@pytest.mark.asyncio
+async def test_retiring_control_callback_leaves_new_input_after_projection_yield(monkeypatch) -> None:
+    async def scenario(harness: _StoryHarness) -> None:
+        await harness.start_story()
+        await harness.audio_frames(15, final_text="停一下")
+        context = harness.context
+        endpoint = context.pending.turn_endpoint_sample
+        assert endpoint is not None and harness.registry.defer_commit(context, endpoint)
+        await _finish_script(harness)
+        projected = asyncio.Event()
+        resume = asyncio.Event()
+        registry_type = type(harness.registry)
+        original = registry_type._discard_projection
+
+        async def pause(registry, state, reason):
+            await original(registry, state, reason)
+            if reason == "protected_playback_control":
+                projected.set()
+                await resume.wait()
+
+        monkeypatch.setattr(registry_type, "_discard_projection", pause)
+        task = asyncio.create_task(harness.registry._commit_pending_turn(context))
+        try:
+            await asyncio.wait_for(projected.wait(), 2)
+            await harness.vad_start(endpoint + 320)
+        finally:
+            resume.set()
+        assert await task == "protected_playback_control"
+        assert context.pending.turn_start_sample == endpoint + 320
+        assert harness.story.reply_calls == 1 and not harness.cancel_effects()
+
+    await _run_story(_device_identity("protected-release-race"), scenario, opening=CRISIS_SELF_SCRIPT.display)
 
 
 @_SCRIPTS

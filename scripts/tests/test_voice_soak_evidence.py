@@ -124,6 +124,57 @@ def test_stop_requires_a_matched_command_terminal_and_device_closure(evidence) -
     assert result["stop_delay_from_speech_end_s"] == 1.1
 
 
+@pytest.mark.parametrize("complete", [True, False], ids=["early-answer", "seven-frames"])
+def test_parallel_content_handoff_scores_only_first_answer(evidence, complete: bool) -> None:
+    bridge, serial, attempt = evidence
+    attempt.update(content_handoff_version=1, interrupt_end_ts=BASE + 6,
+                   device_returned_ts=BASE + 5.15, next_speak_ts=BASE + 5.6, next_return_ts=BASE + 6.45)
+    bridge = bridge.replace("flush=True", "flush=True cause=media_content_barge_in")
+    bridge += delivery_line(5.4, "first_frame_sent", delivery_id=NEXT_DELIVERY)
+    bridge += delivery_line(6.4, "playback_ended" if complete else "preempted",
+                            "playback_ended" if complete else "preempted",
+                            "playback_completed" if complete else "superseded", NEXT_DELIVERY)
+    serial += serial_line(5.14, "First playable downlink frame generation=4 seq=0")
+    serial += serial_line(6.4, "media playback supply summary generation=4 "
+                          f"output_frames={40 if complete else 7} first_output=yes")
+    if not complete:
+        later = "session-a/epoch-1/turn-4/generation-6/tool-0"
+        bridge += delivery_line(7, "first_frame_sent", delivery_id=later)
+        bridge += delivery_line(9, "playback_ended", "playback_ended", "playback_completed", later)
+    result = assess_interruption(bridge, serial, attempt)
+    assert result["first_answer_complete"] is complete
+    assert result["first_answer_delivery_id"] == NEXT_DELIVERY
+    assert result["stopped"] is complete
+    assert result["next_first_syllable_s"] is None
+    assert result["old_playout_stopped"]
+    if complete:
+        measurement = {"delivery_id": NEXT_DELIVERY, "host_ts": BASE + 6.1,
+                       "source": "room_audio_onset", "clock": "stimulus_host"}
+        timed = dict(attempt, first_answer_output=measurement, interrupt_end_ts=BASE + 4)
+        assert assess_interruption(bridge, serial, timed)["next_first_syllable_s"] == 2.1
+        for changes in ({"delivery_id": DELIVERY}, {"clock": "provider"}, {"source": "packet_received"},
+                        {"host_ts": True}, {"host_ts": BASE + 4}, {"host_ts": BASE + 7}):
+            timed["first_answer_output"] = {**measurement, **changes}
+            assert assess_interruption(bridge, serial, timed)["next_first_syllable_s"] is None
+        for damaged in (
+            bridge.replace("cause=media_content_barge_in", "cause=media_voice_stop"),
+            bridge.replace(NEXT_DELIVERY, NEXT_DELIVERY.replace("epoch-1", "epoch-2")),
+            bridge.replace(NEXT_DELIVERY, NEXT_DELIVERY.replace("turn-3", "turn-4")),
+            bridge.replace("actual_heard=True", "actual_heard=False"),
+        ):
+            assert assess_interruption(damaged, serial, attempt)["stopped"] is not True
+        replay = serial_line(6.15, "First playable downlink frame generation=3 seq=0")
+        assert not assess_interruption(bridge, serial + replay, attempt)["first_answer_complete"]
+        shifted = dict(attempt, next_return_ts=BASE + 7.5)
+        assert not assess_interruption(bridge, serial, shifted)["first_answer_complete"]
+        ended = ("playback_ended", "playback_ended", "playback_completed", NEXT_DELIVERY)
+        remote_late = bridge.replace(delivery_line(6.4, *ended), delivery_line(8.1, *ended))
+        next_trial = serial_line(7, "First playable downlink frame generation=6 seq=0")
+        assert assess_interruption(remote_late, serial + next_trial, attempt)["first_answer_complete"]
+        for key in ("interrupt_end_ts", "next_return_ts", "next_speak_ts"):
+            assert not assess_interruption(bridge, serial, {**attempt, key: True})["first_answer_complete"]
+
+
 @pytest.mark.parametrize("reason", ["superseded", "reply_task_cancelled", "output_task_cancelled"])
 def test_generic_cancellation_is_not_a_spoken_stop(evidence, reason: str) -> None:
     bridge, serial, attempt = evidence
@@ -134,6 +185,54 @@ def test_generic_cancellation_is_not_a_spoken_stop(evidence, reason: str) -> Non
     assert result["stop_delay_s"] is None
     assert result["stop_delay_from_interrupt_start_s"] is None
     assert result["stop_delay_from_speech_end_s"] is None
+
+
+def test_suite_c_imports_measured_onsets_even_when_serial_arrives_later(evidence, tmp_path, capsys):
+    from devicetest import r02_gates
+    from scripts import voice_soak_evidence
+
+    bridge, serial, attempt = evidence
+    bridge = bridge.replace("flush=True", "flush=True cause=media_content_barge_in")
+    bridge += delivery_line(5.2, "first_frame_sent", delivery_id=NEXT_DELIVERY)
+    bridge += delivery_line(6.4, "playback_ended", "playback_ended", "playback_completed", NEXT_DELIVERY)
+    serial += serial_line(5.65, "First playable downlink frame generation=4 seq=0")
+    serial += serial_line(6.4, "media playback supply summary generation=4 output_frames=40 first_output=yes")
+    tag = "t001-content-01"
+    row = dict(attempt, tag=tag, kind="reply", interrupted=True, content_handoff_version=1,
+               next_speak_ts=BASE + 5.6, next_return_ts=BASE + 6.45)
+    (tmp_path / "timeline.jsonl").write_text(json.dumps(row) + "\n")
+    (tmp_path / "serial.log").write_text(serial)
+    (tmp_path / "bridge.log").write_text(bridge)
+    assert r02_gates._audited_rows(tmp_path)[0]["next_first_syllable_s"] is None
+    output = {"tag": tag, "delivery_id": NEXT_DELIVERY, "clock": "stimulus_host",
+              "source": "room_audio_onset", "host_ts": BASE + 5.55}
+    external = tmp_path / "room-onsets.json"
+    external.write_text(json.dumps([output]))
+    assert voice_soak_evidence.main([str(tmp_path), "--import-content-onsets", str(external)]) == 0
+    assert r02_gates._audited_rows(tmp_path)[0]["next_first_syllable_s"] == 1.55
+    report = json.loads(capsys.readouterr().out)
+    assert report["interruptions"][tag]["next_first_syllable_s"] == 1.55
+    assert "content-onsets.json" in report["source_sha256"]
+
+
+@pytest.mark.parametrize("invalid", ["bare", "unmatched", "ambiguous", "duplicate-timestamp"])
+def test_onset_import_rejects_ambiguous_evidence_before_creating_receipt(tmp_path, invalid):
+    from scripts import voice_soak_evidence
+
+    tag = "t001-content-01"
+    row = json.dumps({"tag": tag, "kind": "reply", "content_handoff_version": 1}) + "\n"
+    (tmp_path / "timeline.jsonl").write_text(row * (2 if invalid == "ambiguous" else 1))
+    supplied = {"bare": "content-01", "unmatched": "t002-content-02"}.get(invalid, tag)
+    measurement = json.dumps([{"tag": supplied, "delivery_id": NEXT_DELIVERY, "clock": "stimulus_host",
+                               "source": "room_audio_onset", "host_ts": 3.25}])
+    if invalid == "duplicate-timestamp":
+        measurement = measurement.replace('"host_ts":', '"host_ts": 9.1, "host_ts":')
+    external = tmp_path / "external.json"
+    external.write_text(measurement)
+    with pytest.raises(SystemExit) as failure:
+        voice_soak_evidence.main([str(tmp_path), "--import-content-onsets", str(external)])
+    assert failure.value.code == 2
+    assert not (tmp_path / "content-onsets.json").exists()
 
 
 @pytest.mark.parametrize(
@@ -670,6 +769,24 @@ def test_driver_waits_for_a_late_wake_greeting_before_playing_the_first_line(
     assert kinds.index("greeting_started") < kinds.index("greeting_done") < kinds.index("said")
     greeting = next(row for row in rows if row["kind"] == "greeting_started")
     assert greeting["started"] == driver.stamp(greeting_at)
+
+
+def test_driver_reads_first_transition_pair_after_short_answer_has_already_finished(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "serial", types.ModuleType("serial"))
+    driver = importlib.import_module("devicetest.voice_soak_tapwake")
+    watcher = driver.SerialWatcher(tmp_path / "offline.log")
+    for seconds, transition in ((5, "speaking -> listening"), (5.2, "listening -> speaking"),
+                                (5.8, "speaking -> listening"), (7, "listening -> speaking")):
+        watcher._parse(BASE + seconds, f"StateMachine: State: {transition}")
+    returned = watcher.wait_state_event({"listening", "idle"}, 0, since=BASE + 4)
+    assert returned == BASE + 5
+    answer = watcher.first_content_answer(returned, 0, 0)
+    assert (answer["next_speak_ts"], answer["next_return_ts"]) == (BASE + 5.2, BASE + 5.8)
+    assert driver.reply_end(watcher, {**answer, "device_returned_ts": returned}, BASE + 4, 0) == returned
+    watcher._parse(BASE + 12, "StateMachine: State: speaking -> idle")
+    assert driver.reply_end(watcher, {**answer, "device_returned_ts": None}, BASE + 4, 0) == BASE + 12
 
 
 def test_post_scenario_observation_keeps_collecting_until_late_idle(
