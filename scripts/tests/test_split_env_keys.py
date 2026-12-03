@@ -11,6 +11,14 @@ from services.agent.src.providers.volc_asr import VolcASRConfig
 _BASE = {"TTS_PROVIDER": "doubao", "ASR_PROVIDER": "funasr"}
 
 
+def test_seed_project_configuration_is_distributed_only_to_agent() -> None:
+    configured = {"DOUBAO_TTS_PROTOCOL": "3.0", "DOUBAO_TTS3_API_KEY": "fixture",
+                  "DOUBAO_TTS3_VOICE_MAP": "{}"}
+    control, agent, speaker, edge = split_env({**_BASE, **configured})
+    assert all(agent[key] == value for key, value in configured.items())
+    assert all(not configured.keys() & other.keys() for other in (control, speaker, edge))
+
+
 def test_split_routes_every_declared_voice_key() -> None:
     """A key a config reads is a key the splitter delivers to the agent."""
     declared = VolcASRConfig.ENV_KEYS | ASRFailoverConfig.ENV_KEYS | SenseVoiceRescueConfig.ENV_KEYS

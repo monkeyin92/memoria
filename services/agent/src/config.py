@@ -460,6 +460,9 @@ class AgentSettings(BaseSettings):
         default=30.0, ge=1.0, le=120.0, alias="DASHSCOPE_SUMMARY_TIMEOUT_S"
     )
 
+    doubao_tts_protocol: Literal["2.0", "3.0"] = Field(default="2.0", alias="DOUBAO_TTS_PROTOCOL")
+    doubao_tts3_api_key: SecretStr = Field(default=SecretStr(""), alias="DOUBAO_TTS3_API_KEY")
+    doubao_tts3_voice_map: SecretStr = Field(default=SecretStr(""), alias="DOUBAO_TTS3_VOICE_MAP")
     doubao_tts_api_key: SecretStr = Field(default=SecretStr(""), alias="DOUBAO_TTS_API_KEY")
     doubao_tts_app_id: str = Field(default="", alias="DOUBAO_TTS_APP_ID")
     doubao_tts_access_token: SecretStr = Field(
@@ -898,7 +901,9 @@ def load_settings(*, require_keys: bool = False) -> AgentSettings:
                 ("DASHSCOPE_WS_URL", settings.dashscope_ws_url),
                 (
                     "DOUBAO_TTS_AUTH",
-                    settings.doubao_tts_api_key.get_secret_value()
+                    settings.doubao_tts3_api_key.get_secret_value()
+                    if settings.doubao_tts_protocol == "3.0"
+                    else settings.doubao_tts_api_key.get_secret_value()
                     or (
                         settings.doubao_tts_app_id
                         and settings.doubao_tts_access_token.get_secret_value()

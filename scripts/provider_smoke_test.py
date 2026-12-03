@@ -79,6 +79,11 @@ def _validate_doubao_result(
 
 
 async def smoke_doubao() -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
+    if os.getenv("DOUBAO_TTS_PROTOCOL", "2.0") == "3.0":
+        from scripts.seed_tts3_smoke import synthesize
+
+        pcm, _ = await synthesize(AgentSettings(), SMOKE_TEXT)
+        return [(audioop.ratecv(pcm, 2, 1, 24000, 16000, None)[0], (SMOKE_MARKER,), ())]
     cfg = DoubaoTTSConfig.from_env({**os.environ, "DOUBAO_TTS_POOL_SIZE": "1"})
     tts = DoubaoTTS(cfg)
     try:
@@ -422,8 +427,13 @@ async def main() -> int:
     has_doubao_auth = bool(os.getenv("DOUBAO_TTS_API_KEY")) or bool(
         os.getenv("DOUBAO_TTS_APP_ID") and os.getenv("DOUBAO_TTS_ACCESS_TOKEN")
     )
-    if not has_doubao_auth:
+    if not has_doubao_auth and settings.doubao_tts_protocol != "3.0":
         missing.append("DOUBAO_TTS_AUTH")
+    if settings.doubao_tts_protocol == "3.0":
+        if not settings.doubao_tts3_api_key.get_secret_value():
+            missing.append("DOUBAO_TTS3_API_KEY")
+        if not settings.doubao_tts3_voice_map.get_secret_value():
+            missing.append("DOUBAO_TTS3_VOICE_MAP")
     if settings.llm_provider == "deepseek" and not os.getenv("DEEPSEEK_API_KEY"):
         missing.append("DEEPSEEK_API_KEY")
     if missing:
