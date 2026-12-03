@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 import math
+import unicodedata
 from dataclasses import dataclass, field
 from urllib.parse import quote
 from uuid import uuid4
@@ -174,6 +175,7 @@ class SeedStream(SynthesizeStream):
     async def _receive(self, ws: ClientConnection, emitter: AudioEmitter) -> None:
         bytes_received = 0
         word_end = 0.0
+        last_boundary = 0.0
         while True:
             async with asyncio.timeout(20):
                 event = await self._event(ws)
@@ -202,10 +204,16 @@ class SeedStream(SynthesizeStream):
                         or isinstance(end, bool)
                         or not math.isfinite(start)
                         or not math.isfinite(end)
-                        or not word_end <= start < end
+                        or not last_boundary <= start <= end
                     ):
                         raise _ProtocolError("invalid_alignment")
-                    word_end = end
+                    if start < end:
+                        word_end = end
+                    elif not all(
+                        unicodedata.category(char).startswith("P") for char in word["word"]
+                    ):
+                        raise _ProtocolError("invalid_alignment")
+                    last_boundary = end
             elif event.get("event") == "final" and event.get("is_final") is True:
                 if event.get("reason") == "TTS_STREAM_FINAL_REASON_FLUSHED":
                     self._flushed.set()
@@ -214,8 +222,11 @@ class SeedStream(SynthesizeStream):
                 ):
                     if bytes_received % 2 or (self._pushed_text.strip() and not bytes_received):
                         raise _ProtocolError("invalid_pcm")
+                    pcm_seconds = bytes_received / (2 * SAMPLE_RATE)
                     if self._require_alignment and (
-                        not word_end or abs(word_end - bytes_received / (2 * SAMPLE_RATE)) > 0.3
+                        not word_end
+                        or abs(word_end - pcm_seconds) > 0.3
+                        or last_boundary - pcm_seconds > 0.3
                     ):
                         raise _ProtocolError("invalid_alignment")
                     return
