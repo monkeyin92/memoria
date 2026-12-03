@@ -78,11 +78,12 @@ def _validate_doubao_result(
         )
 
 
-async def smoke_doubao() -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
-    if os.getenv("DOUBAO_TTS_PROTOCOL", "2.0") == "3.0":
-        from scripts.seed_tts3_smoke import synthesize
+async def smoke_doubao(settings: AgentSettings | None = None) -> list[tuple[bytes, tuple[str, ...], tuple[str, ...]]]:
+    settings = settings or AgentSettings()
+    if settings.doubao_tts_protocol == "3.0":
+        from services.agent.src.providers.seed_tts3_smoke import synthesize
 
-        pcm, _ = await synthesize(AgentSettings(), SMOKE_TEXT)
+        pcm, _ = await synthesize(settings, SMOKE_TEXT, require_alignment=True)
         return [(audioop.ratecv(pcm, 2, 1, 24000, 16000, None)[0], (SMOKE_MARKER,), ())]
     cfg = DoubaoTTSConfig.from_env({**os.environ, "DOUBAO_TTS_POOL_SIZE": "1"})
     tts = DoubaoTTS(cfg)
@@ -440,7 +441,7 @@ async def main() -> int:
         message = "provider_smoke_test SKIP: missing " + ", ".join(missing)
         print(message)
         return 1 if required else 0
-    if required and os.getenv("DOUBAO_TTS_STYLE_CONTROL_ENABLED", "false").lower() != "true":
+    if required and settings.doubao_tts_protocol == "2.0" and os.getenv("DOUBAO_TTS_STYLE_CONTROL_ENABLED", "false").lower() != "true":
         print("provider_smoke_test FAIL: Doubao style control is required but disabled")
         return 1
     passed = [asr_label]
@@ -448,7 +449,7 @@ async def main() -> int:
         if settings.live_search_qwen_enabled:
             await smoke_realtime_search(settings)
             passed.append("QwenRealtimeSearch")
-        samples = await smoke_doubao()
+        samples = await smoke_doubao(settings)
         for pcm_16k, expected_markers, forbidden_markers in samples:
             await run_asr(
                 pcm_16k,

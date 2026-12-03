@@ -93,6 +93,12 @@ def _seed_tts_factory(settings: Any, *, backup_voice: str | None = None) -> Call
     return lambda: SeedTTS(seed, policy)
 
 
+def validate_seed_settings(settings: Any) -> None:
+    if getattr(settings, "doubao_tts_protocol", "2.0") == "3.0":
+        backup = doubao_fallback_speaker(settings) if _active_provider(settings) == "stepfun_primary" else None
+        _seed_tts_factory(settings, backup_voice=backup)
+
+
 def standalone_doubao_factory(settings: Any) -> Callable[[], Any]:
     from services.agent.src.observability.metrics import GLOBAL_METRICS
     from services.agent.src.providers.doubao_tts import DoubaoTTS, DoubaoTTSConfig

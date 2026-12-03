@@ -8,7 +8,9 @@ from services.agent.src.providers.seed_tts3 import SAMPLE_RATE
 from services.agent.src.providers.tts_factory import standalone_doubao_factory
 
 
-async def synthesize(settings: AgentSettings, text: str) -> tuple[bytes, int]:
+async def synthesize(
+    settings: AgentSettings, text: str, *, require_alignment: bool = False
+) -> tuple[bytes, int]:
     if settings.doubao_tts_protocol != "3.0":
         raise ValueError("Seed 3.0 must be selected explicitly")
     engine = standalone_doubao_factory(settings)()
@@ -16,7 +18,7 @@ async def synthesize(settings: AgentSettings, text: str) -> tuple[bytes, int]:
     frames = 0
     final = False
     try:
-        async with engine.stream() as stream:
+        async with engine.stream(require_alignment=require_alignment) as stream:
             stream.push_text(text)
             stream.end_input()
             async for event in stream:

@@ -51,6 +51,7 @@ from services.agent.src.providers.tts_factory import (
     build_tts,
     close_tts,
     tts_provider_label,
+    validate_seed_settings,
     wants_clone_tts,
     warm_tts,
 )
@@ -460,6 +461,7 @@ def build_production_media_session_factory(settings: Any) -> ProductionMediaSess
 
     from services.agent.src.providers.openai_chat import OpenAIChatModel
 
+    validate_seed_settings(settings)
     archive_sink: ArchiveSink | None = None
     if settings.archive_sink_enabled:
         token = settings.internal_token("archive_write")

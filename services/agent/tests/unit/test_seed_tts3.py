@@ -207,6 +207,65 @@ async def test_unmapped_personal_profile_never_speaks_through_default(monkeypatc
     await engine.aclose()
 
 
+@pytest.mark.parametrize("mapping", ["", "invalid", '{"unused":"fixture"}'])
+def test_bridge_startup_and_environment_verifier_reject_invalid_project_mapping(
+    monkeypatch, mapping
+):
+    from services.agent.src.config import load_settings
+    from services.agent.src.contracts.errors import ConfigValidationError
+    from services.agent.src.media_agent_factory import build_production_media_session_factory
+
+    settings(monkeypatch)
+    monkeypatch.setenv("OFFLINE_MOCK", "false")
+    monkeypatch.setenv("DOUBAO_TTS3_VOICE_MAP", mapping)
+    with pytest.raises(ConfigValidationError, match="VOICE_MAP"):
+        load_settings(require_keys=True)
+    with pytest.raises(ValueError, match="VOICE_MAP"):
+        build_production_media_session_factory(AgentSettings())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("end", [None, 0.04, 5.0, -0.1, float("nan"), True])
+async def test_readiness_uses_dotenv_protocol_and_requires_real_word_timing(
+    monkeypatch, tmp_path, end
+):
+    from scripts.provider_smoke_test import smoke_doubao
+
+    settings(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("DOUBAO_TTS_PROTOCOL=3.0\n")
+    monkeypatch.delenv("DOUBAO_TTS_PROTOCOL")
+
+    async def handler(ws):
+        assert json.loads(await ws.recv())["enable_subtitle"] is True
+        await ws.send('{"event":"ready"}')
+        assert json.loads(await ws.recv())["event"] == "text"
+        assert json.loads(await ws.recv())["event"] == "close"
+        await ws.send(
+            json.dumps({"event": "audio", "audio": base64.b64encode(bytes(1920)).decode()})
+        )
+        if end:
+            await ws.send(
+                json.dumps(
+                    {
+                        "event": "alignment",
+                        "words": [{"word": "fixture", "startTime": 0, "endTime": end}],
+                    }
+                )
+            )
+        await ws.send('{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}')
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(
+            seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        )
+        if end == 0.04:
+            assert (await smoke_doubao())[0][0]
+        else:
+            with pytest.raises(TTSUnavailableError, match="invalid_alignment"):
+                await smoke_doubao()
+
+
 @pytest.mark.asyncio
 async def test_bridge_first_turn_delivers_pcm_and_records_device_end(monkeypatch):
     from services.agent.src.voice_core.aigc_notice import AigcNoticeConfig
