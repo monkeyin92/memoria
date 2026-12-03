@@ -267,6 +267,52 @@ async def test_readiness_uses_dotenv_protocol_and_requires_real_word_timing(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "intervals,accepted",
+    [
+        ([("甲", 0, 0.02), ("乙", 0.02, 0.04), ("。", 0.04, 0.04)], True),
+        ([("，", 0, 0), ("甲", 0, 0.04), ("?!", 0.04, 0.04)], True),
+        ([("甲", 0, 0.04), ("乙", 0.04, 0.04)], False),
+        ([("甲", 0, 0.04), ("乙。", 0.04, 0.04)], False),
+        ([("。", 0.04, 0.04)], False),
+        ([("甲", 0, 0.04), ("。", 0.01, 0.01)], False),
+        ([("、", 0.03, 0.03), ("甲", 0.02, 0.04)], False),
+        ([("甲", 0, 0.04), ("。", 1, 1)], False),
+    ],
+)
+async def test_readiness_accepts_only_ordered_zero_duration_punctuation(
+    monkeypatch, intervals, accepted
+):
+    from services.agent.src.providers.seed_tts3_smoke import synthesize
+
+    configured = settings(monkeypatch)
+    pcm = b"\x01\x00" * 960
+
+    async def handler(ws):
+        assert json.loads(await ws.recv())["enable_subtitle"]
+        await ws.send('{"event":"ready"}')
+        assert json.loads(await ws.recv())["event"] == "text"
+        assert json.loads(await ws.recv())["event"] == "close"
+        await ws.send(json.dumps({"event": "audio", "audio": base64.b64encode(pcm).decode()}))
+        for token, start, end in intervals:
+            words = [{"word": token, "startTime": start, "endTime": end}]
+            await ws.send(json.dumps({"event": "alignment", "words": words}))
+        await ws.send('{"event":"final","is_final":true,"reason":"TTS_STREAM_FINAL_REASON_CLOSED"}')
+
+    async with serve(handler, "127.0.0.1", 0) as server:
+        monkeypatch.setattr(
+            seed, "ENDPOINT", f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        )
+        turn = synthesize(configured, "甲乙。", require_alignment=True)
+        if accepted:
+            delivered, frames = await turn
+            assert delivered == pcm and frames > 0
+        else:
+            with pytest.raises(TTSUnavailableError, match="invalid_alignment"):
+                await turn
+
+
+@pytest.mark.asyncio
 async def test_bridge_first_turn_delivers_pcm_and_records_device_end(monkeypatch):
     from services.agent.src.voice_core.aigc_notice import AigcNoticeConfig
     from services.agent.src.voice_core.provider_adapter import ExistingVoiceProviderAdapter
