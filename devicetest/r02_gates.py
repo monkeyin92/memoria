@@ -53,7 +53,7 @@ def _audited_rows(run: Path) -> list[dict[str, Any]]:
     serial = serial_path.read_text(encoding="utf-8", errors="replace") if serial_path.is_file() else ""
     onset_path = run / CONTENT_ONSETS
     assessed = audit_interruptions(rows, bridge, serial, onsets=(
-        read_content_onsets(onset_path.read_bytes()) if onset_path.is_file() else None
+        read_content_onsets(onset_path.read_bytes(), rows) if onset_path.is_file() else None
     ))
     return [{**row, **assessed[row["tag"]]} if row.get("tag") in assessed else row for row in rows]
 

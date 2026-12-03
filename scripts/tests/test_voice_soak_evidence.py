@@ -215,6 +215,26 @@ def test_suite_c_imports_measured_onsets_even_when_serial_arrives_later(evidence
     assert "content-onsets.json" in report["source_sha256"]
 
 
+@pytest.mark.parametrize("invalid", ["bare", "unmatched", "ambiguous", "duplicate-timestamp"])
+def test_onset_import_rejects_ambiguous_evidence_before_creating_receipt(tmp_path, invalid):
+    from scripts import voice_soak_evidence
+
+    tag = "t001-content-01"
+    row = json.dumps({"tag": tag, "kind": "reply", "content_handoff_version": 1}) + "\n"
+    (tmp_path / "timeline.jsonl").write_text(row * (2 if invalid == "ambiguous" else 1))
+    supplied = {"bare": "content-01", "unmatched": "t002-content-02"}.get(invalid, tag)
+    measurement = json.dumps([{"tag": supplied, "delivery_id": NEXT_DELIVERY, "clock": "stimulus_host",
+                               "source": "room_audio_onset", "host_ts": 3.25}])
+    if invalid == "duplicate-timestamp":
+        measurement = measurement.replace('"host_ts":', '"host_ts": 9.1, "host_ts":')
+    external = tmp_path / "external.json"
+    external.write_text(measurement)
+    with pytest.raises(SystemExit) as failure:
+        voice_soak_evidence.main([str(tmp_path), "--import-content-onsets", str(external)])
+    assert failure.value.code == 2
+    assert not (tmp_path / "content-onsets.json").exists()
+
+
 @pytest.mark.parametrize(
     "terminal,reason",
     [

@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -474,15 +475,23 @@ def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) ->
     return finish("spoken_stop_and_device_playout", True)
 
 
-def read_content_onsets(data: bytes) -> dict[str, dict[str, Any]]:
-    entries = json.loads(data)
+def read_content_onsets(data: bytes, trials: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate field in Suite C onset measurement")
+        return fields
+
+    entries = json.loads(data, object_pairs_hook=unique_fields)
     if not isinstance(entries, list):
         raise ValueError("content onset evidence must be a JSON array")
+    recorded = Counter(row.get("tag") for row in trials
+                       if row.get("kind") == "reply" and row.get("content_handoff_version") == 1)
     onsets = {}
     for entry in entries:
         if (not isinstance(entry, dict) or set(entry) != {"tag", "delivery_id", "clock", "source", "host_ts"}
                 or not isinstance(entry["tag"], str) or not re.fullmatch(r"(?:t\d{3}-)?content-\d{2}", entry["tag"])
-                or entry["tag"] in onsets or not isinstance(entry["delivery_id"], str)
+                or recorded[entry["tag"]] != 1 or entry["tag"] in onsets or not isinstance(entry["delivery_id"], str)
                 or not DELIVERY.fullmatch(entry["delivery_id"]) or entry["source"] != "room_audio_onset"
                 or entry["clock"] != "stimulus_host" or type(entry["host_ts"]) not in (int, float)
                 or not math.isfinite(entry["host_ts"])):
@@ -541,23 +550,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("run", type=Path)
     parser.add_argument("--import-content-onsets", type=Path,
                         help="save measured room onsets from this run before scoring (JSON array of "
-                             "tag, delivery_id, clock=stimulus_host, source=room_audio_onset, host_ts in Unix seconds)")
+                             "exact recorded trial tag, delivery_id, clock=stimulus_host, source=room_audio_onset, "
+                             "host_ts in Unix seconds)")
     args = parser.parse_args(argv)
     paths = {name: args.run / name for name in ("timeline.jsonl", "bridge.log", "serial.log")}
     if not paths["timeline.jsonl"].is_file():
         parser.error("run must contain timeline.jsonl")
     onset_path = args.run / CONTENT_ONSETS
-    if args.import_content_onsets:
-        try:
-            imported = read_content_onsets(args.import_content_onsets.read_bytes())
-            with onset_path.open("x", encoding="utf-8") as target:
-                json.dump(list(imported.values()), target, ensure_ascii=False)
-        except (ValueError, OSError) as error:
-            parser.error(str(error))
-    if onset_path.is_file():
-        paths[CONTENT_ONSETS] = onset_path
     data = {name: path.read_bytes() if path.exists() else b"" for name, path in paths.items()}
     rows = [json.loads(line) for line in data["timeline.jsonl"].splitlines() if line.strip()]
+    onsets = None
+    if args.import_content_onsets or onset_path.is_file():
+        try:
+            raw = (args.import_content_onsets or onset_path).read_bytes()
+            onsets = read_content_onsets(raw, rows)
+            if args.import_content_onsets:
+                with onset_path.open("xb") as target:
+                    target.write(raw)
+            data[CONTENT_ONSETS] = raw
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
     report = {
         "schema_version": "voice-soak-stop-v3",
         "run": str(args.run),
@@ -569,7 +581,7 @@ def main(argv: list[str] | None = None) -> int:
             rows,
             data["bridge.log"].decode("utf-8", "replace"),
             data["serial.log"].decode("utf-8", "replace"),
-            onsets=read_content_onsets(data[CONTENT_ONSETS]) if CONTENT_ONSETS in data else None,
+            onsets=onsets,
         ),
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))
