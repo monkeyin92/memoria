@@ -187,6 +187,34 @@ def test_generic_cancellation_is_not_a_spoken_stop(evidence, reason: str) -> Non
     assert result["stop_delay_from_speech_end_s"] is None
 
 
+def test_suite_c_imports_measured_onsets_even_when_serial_arrives_later(evidence, tmp_path, capsys):
+    from devicetest import r02_gates
+    from scripts import voice_soak_evidence
+
+    bridge, serial, attempt = evidence
+    bridge = bridge.replace("flush=True", "flush=True cause=media_content_barge_in")
+    bridge += delivery_line(5.2, "first_frame_sent", delivery_id=NEXT_DELIVERY)
+    bridge += delivery_line(6.4, "playback_ended", "playback_ended", "playback_completed", NEXT_DELIVERY)
+    serial += serial_line(5.65, "First playable downlink frame generation=4 seq=0")
+    serial += serial_line(6.4, "media playback supply summary generation=4 output_frames=40 first_output=yes")
+    tag = "t001-content-01"
+    row = dict(attempt, tag=tag, kind="reply", interrupted=True, content_handoff_version=1,
+               next_speak_ts=BASE + 5.6, next_return_ts=BASE + 6.45)
+    (tmp_path / "timeline.jsonl").write_text(json.dumps(row) + "\n")
+    (tmp_path / "serial.log").write_text(serial)
+    (tmp_path / "bridge.log").write_text(bridge)
+    assert r02_gates._audited_rows(tmp_path)[0]["next_first_syllable_s"] is None
+    output = {"tag": tag, "delivery_id": NEXT_DELIVERY, "clock": "stimulus_host",
+              "source": "room_audio_onset", "host_ts": BASE + 5.55}
+    external = tmp_path / "room-onsets.json"
+    external.write_text(json.dumps([output]))
+    assert voice_soak_evidence.main([str(tmp_path), "--import-content-onsets", str(external)]) == 0
+    assert r02_gates._audited_rows(tmp_path)[0]["next_first_syllable_s"] == 1.55
+    report = json.loads(capsys.readouterr().out)
+    assert report["interruptions"][tag]["next_first_syllable_s"] == 1.55
+    assert "content-onsets.json" in report["source_sha256"]
+
+
 @pytest.mark.parametrize(
     "terminal,reason",
     [

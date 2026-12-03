@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from devicetest.build_r02_scenarios import BACKCHANNEL_WORDS, STOP_WORDS
-from scripts.voice_soak_evidence import audit_interruptions
+from scripts.voice_soak_evidence import CONTENT_ONSETS, audit_interruptions, read_content_onsets
 
 TAG_RE = re.compile(r"^(?:t\d{3}-)?(stop|back)(\d{2})-([a-z0-9-]+)-(\d{2})$")
 CONTENT_RE = re.compile(r"^(?:t\d{3}-)?content-(\d{2})$")
@@ -51,7 +51,10 @@ def _audited_rows(run: Path) -> list[dict[str, Any]]:
     serial_path = run / "serial.log"
     bridge = bridge_path.read_text(encoding="utf-8", errors="replace") if bridge_path.is_file() else ""
     serial = serial_path.read_text(encoding="utf-8", errors="replace") if serial_path.is_file() else ""
-    assessed = audit_interruptions(rows, bridge, serial)
+    onset_path = run / CONTENT_ONSETS
+    assessed = audit_interruptions(rows, bridge, serial, onsets=(
+        read_content_onsets(onset_path.read_bytes()) if onset_path.is_file() else None
+    ))
     return [{**row, **assessed[row["tag"]]} if row.get("tag") in assessed else row for row in rows]
 
 

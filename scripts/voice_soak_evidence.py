@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
@@ -27,6 +28,7 @@ START_TOLERANCE_S = 2.0
 # A clip that starts with less playback left cannot win the race against the end.
 MIN_PLAYBACK_LEFT_FOR_STOP_S = 2.5
 MIN_SILENCE_WINDOW_S = 5.0
+CONTENT_ONSETS = "content-onsets.json"
 UNVERIFIABLE_STOP_REASONS = frozenset(
     {"interrupt_started_after_playback", "interrupt_too_late_to_stop"}
 )
@@ -317,7 +319,7 @@ def _first_content_answer(
             and output.get("clock") == "stimulus_host" and output.get("source") == "room_audio_onset"):
         onset = output.get("host_ts")
         if (isinstance(onset, (float, int)) and not isinstance(onset, bool)
-                and first <= onset <= min(answer_return, min(device_ends))):
+                and max(interrupt_start, first - 1) <= onset <= min(answer_return, min(device_ends))):
             receipt["next_first_syllable_s"] = round(max(0, onset - speech_end), 3)
     return receipt
 
@@ -472,8 +474,25 @@ def assess_interruption(bridge: str, serial: str, attempt: Mapping[str, Any]) ->
     return finish("spoken_stop_and_device_playout", True)
 
 
+def read_content_onsets(data: bytes) -> dict[str, dict[str, Any]]:
+    entries = json.loads(data)
+    if not isinstance(entries, list):
+        raise ValueError("content onset evidence must be a JSON array")
+    onsets = {}
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != {"tag", "delivery_id", "clock", "source", "host_ts"}
+                or not isinstance(entry["tag"], str) or not re.fullmatch(r"(?:t\d{3}-)?content-\d{2}", entry["tag"])
+                or entry["tag"] in onsets or not isinstance(entry["delivery_id"], str)
+                or not DELIVERY.fullmatch(entry["delivery_id"]) or entry["source"] != "room_audio_onset"
+                or entry["clock"] != "stimulus_host" or type(entry["host_ts"]) not in (int, float)
+                or not math.isfinite(entry["host_ts"])):
+            raise ValueError("invalid or duplicate Suite C onset measurement")
+        onsets[entry["tag"]] = entry
+    return onsets
+
+
 def audit_interruptions(
-    rows: list[dict[str, Any]], bridge: str, serial: str
+    rows: list[dict[str, Any]], bridge: str, serial: str, *, onsets: Mapping[str, Any] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Reassess without trusting or rewriting historical `stopped` fields.
 
@@ -488,6 +507,8 @@ def audit_interruptions(
         if row.get("kind") != "reply" or not row.get("interrupted"):
             continue
         attempt = dict(row)
+        if onsets is not None:
+            attempt["first_answer_output"] = onsets.get(row["tag"])
         speech_end = said.get(row["tag"], {}).get("ts")
         latency = row.get("latency_s")
         if (
@@ -518,10 +539,23 @@ def main(argv: list[str] | None = None) -> int:
         description="Reassess recorded stops offline; never contacts a device or server."
     )
     parser.add_argument("run", type=Path)
+    parser.add_argument("--import-content-onsets", type=Path,
+                        help="save measured room onsets from this run before scoring (JSON array of "
+                             "tag, delivery_id, clock=stimulus_host, source=room_audio_onset, host_ts in Unix seconds)")
     args = parser.parse_args(argv)
     paths = {name: args.run / name for name in ("timeline.jsonl", "bridge.log", "serial.log")}
     if not paths["timeline.jsonl"].is_file():
         parser.error("run must contain timeline.jsonl")
+    onset_path = args.run / CONTENT_ONSETS
+    if args.import_content_onsets:
+        try:
+            imported = read_content_onsets(args.import_content_onsets.read_bytes())
+            with onset_path.open("x", encoding="utf-8") as target:
+                json.dump(list(imported.values()), target, ensure_ascii=False)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+    if onset_path.is_file():
+        paths[CONTENT_ONSETS] = onset_path
     data = {name: path.read_bytes() if path.exists() else b"" for name, path in paths.items()}
     rows = [json.loads(line) for line in data["timeline.jsonl"].splitlines() if line.strip()]
     report = {
@@ -535,6 +569,7 @@ def main(argv: list[str] | None = None) -> int:
             rows,
             data["bridge.log"].decode("utf-8", "replace"),
             data["serial.log"].decode("utf-8", "replace"),
+            onsets=read_content_onsets(data[CONTENT_ONSETS]) if CONTENT_ONSETS in data else None,
         ),
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))
