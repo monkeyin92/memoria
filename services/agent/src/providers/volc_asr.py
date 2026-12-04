@@ -337,6 +337,7 @@ class VolcASRSession:
         self._origin_known = False
         self._sentence_id = 0
         self._last_final_text = ""
+        self._definite_span: tuple[int, int] | None = None
         self._rotation_pending = False
         self._failed = False
         self._closed = False
@@ -453,6 +454,7 @@ class VolcASRSession:
         self._audio_buffer.clear()
         self._sentence_id = 0
         self._last_final_text = ""
+        self._definite_span = None
         self._evidence.reset()
         self._task_open = True
         self._origin_known = False
@@ -639,11 +641,21 @@ class VolcASRSession:
 
     async def _emit_transcript(self, transcript: VolcTranscript, *, final: bool) -> None:
         sentence_end = final or transcript.definite
-        if sentence_end and transcript.text == self._last_final_text:
+        span = (transcript.begin_ms, transcript.end_ms)
+        anchor = self._definite_span
+        continues = False
+        if anchor is not None and span[0] == anchor[0] and span[1] >= anchor[1]:
+            prefix = "".join(char for char in self._last_final_text if char.isalnum())
+            text = "".join(char for char in transcript.text if char.isalnum())
+            continues = bool(prefix) and text.startswith(prefix)
+        if transcript.definite and not final and span[0] < span[1] and transcript.text.strip():
+            self._definite_span = span
+        elif final or not continues:
+            self._definite_span = None
+        new_onset = anchor is not None and span[0] != anchor[0] and span[0] < span[1]
+        if sentence_end and transcript.text == self._last_final_text and (final or not new_onset):
             return
-        # Partials and the final of one sentence share its id, so the timeline
-        # replaces the partial instead of committing both texts.
-        sentence_id = self._sentence_id + 1
+        sentence_id = self._sentence_id if continues else self._sentence_id + 1
         if sentence_end:
             self._sentence_id = sentence_id
             self._last_final_text = transcript.text

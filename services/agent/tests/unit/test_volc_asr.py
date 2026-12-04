@@ -178,6 +178,73 @@ def _pcm(samples: int = 1600, amplitude: int = 200) -> bytes:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("start", "end", "last", "expected_id"),
+    [(0, 600, "等等，为什么会有彩虹", 1), (600, 1200, "等等，为什么会有彩虹", 2),
+     (0, 600, "另一句话", 2)],
+    ids=["same-span-extension", "different-span", "unrelated-final"],
+)
+async def test_last_packet_correcting_a_definite_prefix_keeps_its_sentence_id(
+    start: int, end: int, last: str, expected_id: int
+) -> None:
+    session = VolcASRSession(_config(_one_connection(FakeVolcConnection())))
+    await session._emit_transcript(VolcTranscript("等等，为什么", False, 0, 600), final=False)
+    await session._emit_transcript(VolcTranscript("等等", True, 0, 600), final=False)
+    await session._emit_transcript(VolcTranscript(last, False, start, end), final=True)
+    sentences = [(await _next_event(session)).sentence for _ in range(3)]
+    assert [sentence.sentence_id for sentence in sentences] == [1, 1, expected_id]
+    assert [sentence.sentence_end for sentence in sentences] == [False, True, True]
+    await session.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prefix", "intermediate", "last", "end", "expected_ids"),
+    [
+        ("等一下。", (), "等一下，请继续", 600, [1, 1]),
+        ("等一下", (), "等一下，请继续", 4380, [1, 1]),
+        ("等一下", ("等一下", "等一下，我想问"), "等一下，我想问另一个问题", 4380, [1, 1, 1, 1]),
+        ("等一下", (), "等一下。", 600, [1, 1]),
+        ("等一下", (), "等一下", 600, [1]),
+        ("。", (), "我想问", 600, [1, 2]),
+        ("", (), "我想问", 600, [1]),
+        ("等一下", (), "等一下，请继续", 500, [1, 2]),
+        ("等一下", ("另一句话",), "等一下，请继续", 600, [1, 2, 2]),
+    ],
+    ids=["punctuation-change", "growing-end", "intermediate", "punctuation-only-edit",
+         "exact-duplicate", "punctuation-prefix", "empty-prefix", "shrinking", "unrelated-partial"],
+)
+async def test_definite_revisions_keep_only_their_own_sentence(
+    prefix: str, intermediate: tuple[str, ...], last: str, end: int, expected_ids: list[int]
+) -> None:
+    session = VolcASRSession(_config(_one_connection(FakeVolcConnection())))
+    await session._emit_transcript(VolcTranscript(prefix, True, 0, 600), final=False)
+    for text in intermediate:
+        await session._emit_transcript(VolcTranscript(text, False, 0, 600), final=False)
+    await session._emit_transcript(VolcTranscript(last, False, 0, end), final=True)
+    assert [session.events.get_nowait().sentence.sentence_id for _ in range(session.events.qsize())] == expected_ids
+    assert session._definite_span is None
+    await session.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("first_end", "next_start", "next_end", "ids"),
+    [(600, 600, 1200, [1, 2, 2]), (0, 0, 0, [1, 2])],
+    ids=["new-onset", "untimed-duplicate"],
+)
+async def test_repeated_definite_words_require_a_timed_new_onset_for_a_new_sentence(
+    first_end: int, next_start: int, next_end: int, ids: list[int]
+) -> None:
+    session = VolcASRSession(_config(_one_connection(FakeVolcConnection())))
+    await session._emit_transcript(VolcTranscript("等一下", True, 0, first_end), final=False)
+    await session._emit_transcript(VolcTranscript("等一下", True, next_start, next_end), final=False)
+    await session._emit_transcript(VolcTranscript("等一下，请继续", False, next_start, 1800), final=True)
+    assert [session.events.get_nowait().sentence.sentence_id for _ in range(session.events.qsize())] == ids
+    await session.aclose()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("mode", [None, False, True])
 async def test_connect_sends_configuration_before_any_audio(mode: bool | None) -> None:
     conn = FakeVolcConnection()

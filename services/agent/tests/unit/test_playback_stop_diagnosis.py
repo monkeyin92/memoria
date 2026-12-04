@@ -20,10 +20,13 @@ from typing import Any
 import pytest
 from devicetest.build_r02_scenarios import BACKCHANNEL_WORDS, STOP_WORDS
 from services.agent.src.contracts.ids import GenerationFence
+from services.agent.src.providers.volc_asr import VolcASRConfig, VolcASRSession
+from services.agent.src.providers.volc_protocol import VolcTranscript
 from services.agent.src.voice_core.asr_stream_supervisor import ASRDecisionReason
 from services.agent.src.voice_core.media_session_commit import MediaSessionCommitMixin
 from services.agent.src.voice_core.media_session_pending_turn import PendingTurn
 from services.agent.src.voice_core.media_session_playback_stop import MediaPlaybackStopMixin
+from services.agent.src.voice_core.provider_adapter import ExistingVoiceProviderAdapter
 from services.agent.src.voice_core.speech_timeline import ASRResult
 from services.agent.tests.unit.test_media_session_playback_stop import _device_identity, _run_story
 
@@ -166,15 +169,29 @@ def test_longer_live_partial_bounds_the_shorter_stop_final_until_a_revision() ->
     assert context.pending.content_barge_in and session.commits == 2
 
 
+def test_a_longer_stop_with_a_particle_keeps_the_immediate_stop_endpoint() -> None:
+    session, context = _Session(), _context(start=160_000)
+    short = _final("等一下")
+    continuation = replace(short, text="等一下啊", is_final=False)
+    before = time.monotonic()
+    session._maybe_pin_playback_stop(context, short, source="final", continuation=continuation)
+    assert context.pending.playback_stop_text == short.text
+    assert context.pending.turn_endpoint_grace_deadline <= before + 0.05
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("revised", [False, True], ids=["last-final", "new-question"])
-async def test_shortened_final_commits_stop_or_upgrades_to_revised_question_by_deadline(revised: bool) -> None:
+@pytest.mark.parametrize("same_boundary", [False, True], ids=["shorter-range", "same-range"])
+async def test_shortened_final_commits_stop_or_upgrades_to_revised_question_by_deadline(
+    revised: bool, same_boundary: bool
+) -> None:
     async def scenario(harness):
         playing = await harness.start_story()
         start = harness.sample
         await harness.audio_frames(30)
         partial = _final("等一下，我想问云是怎么形成的", start=start, end=harness.sample, is_final=False)
-        final = replace(partial, is_final=True, revision=2, text="等一下", capture_end_sample=start + 6400)
+        final = replace(partial, is_final=True, revision=2, text="等一下",
+                        capture_end_sample=harness.sample if same_boundary else start + 6400)
         accept = harness.registry.accept_asr_result
         assert await accept(harness.identity.session_id, partial)
         assert not harness.cancel_effects()
@@ -202,9 +219,59 @@ def test_echo_or_guarded_partial_does_not_delay_independent_stop(guard: str) -> 
     if guard != "echo":
         context.runtime.playback_guarded_reason = lambda text, **_: guard if text == partial.text else None
     before = time.monotonic()
-    session._maybe_pin_playback_stop(context, short, source="final")
+    session._maybe_pin_playback_stop(
+        context, short, source="final", continuation=context.pending.longer_partial(short)
+    )
     assert session.commits == 1
     assert context.pending.turn_endpoint_grace_deadline <= before + 0.05
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("prefix", "question", "last_end_ms", "intermediate"),
+    [
+        ("等一下", "等一下，我想问另一个问题，云是怎么变出来的？", 600, ()),
+        ("等等", "等等，为什么雨后会有彩虹？", 600, ()),
+        ("等一下。", "等一下，我想问另一个问题，云是怎么变出来的？", 600, ()),
+        ("等一下", "等一下，我想问另一个问题，云是怎么变出来的？", 4380, ()),
+        ("等一下", "等一下，我想问另一个问题，云是怎么变出来的？", 4380,
+         (("等一下", 600), ("等一下，我想问", 1200))),
+    ],
+    ids=["c07", "rainbow", "punctuation", "extended-end", "intermediate-partials"],
+)
+async def test_short_final_preserves_the_full_question_through_volc_and_the_registry(
+    prefix: str, question: str, last_end_ms: int, intermediate: tuple[tuple[str, int], ...]
+) -> None:
+    async def scenario(harness):
+        story = await harness.start_story()
+        start = harness.sample
+        await harness.audio_frames(last_end_ms // 20)
+        provider = VolcASRSession(VolcASRConfig(app_id="", access_token=""))
+        provider.task_id = "offline"
+        adapter = ExistingVoiceProviderAdapter(lambda: provider, harness.story, harness.story)
+
+        async def accept(text: str, end_ms: int, *, definite: bool = False, last: bool = False) -> bool:
+            transcript = VolcTranscript(text, definite, start // 16, start // 16 + end_ms)
+            await provider._emit_transcript(transcript, final=last)
+            result = adapter._map_asr_event(provider, provider.events.get_nowait(), harness.identity.stream_epoch)
+            assert result is not None
+            assert result.sentence_id == "1"
+            return await harness.registry.accept_asr_result(harness.identity.session_id, result)
+
+        assert await accept(question[:-2], last_end_ms)
+        assert await accept(prefix, 600, definite=True)
+        await harness.assert_story_still_playing(story)
+        for text, end_ms in intermediate:
+            assert await accept(text, end_ms) == (end_ms > 600)
+        assert await accept(question, last_end_ms, last=True)
+        await harness.wait_for(lambda: harness.story.reply_calls == 2)
+        [effect] = harness.cancel_effects()
+        assert effect.source_event_id == "media_content_barge_in"
+        await harness.playback_ended()
+        delivery = harness.deliveries_for(harness.runtime.fence)[-1]
+        assert delivery["actual_heard"] and delivery["playback_ended"]
+
+    await _run_story(_device_identity("equal-boundary-question"), scenario)
 
 
 @pytest.mark.asyncio

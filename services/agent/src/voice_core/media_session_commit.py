@@ -230,6 +230,7 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
             *,
             source: str,
             handled_range: tuple[int | None, int | None] | None = None,
+            continuation: ASRResult | None = None,
         ) -> None: ...
 
         async def _stop_reply_for_voice_command(
@@ -350,18 +351,17 @@ class MediaSessionCommitMixin(MediaSessionCommitRecoveryMixin):
         if accepted.is_final:
             self._release_empty_turn_pin_for_final(context, accepted)
             handled_range = context.pending.handled_range()
+            continuation = context.pending.longer_partial(accepted)
             self._observe_final_asr_result(context, accepted)
             self._arm_final_vad_end_wait(context, accepted)
             self._maybe_pin_playback_stop(
-                context, accepted, source="final", handled_range=handled_range
+                context, accepted, source="final", handled_range=handled_range, continuation=continuation
             )
         else:
             self._observe_partial_asr_result(context, accepted)
             self._maybe_early_commit_stable_clock_fact_partial(context)
             self._maybe_early_commit_stable_live_lookup_partial(context)
             self._maybe_early_commit_stable_conversation_close_partial(context)
-            # A spoken stop waits for its final: a partial 「等一下」 may still
-            # grow into 「等一下我想问…」, whose rest must not be dropped.
         return decision
 
     def _arm_final_vad_end_wait(self, context: _MediaVoiceSession, result: ASRResult) -> None:
