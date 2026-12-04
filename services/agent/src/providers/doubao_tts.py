@@ -49,7 +49,7 @@ from services.agent.src.providers.doubao_tts_support import (
     DoubaoTimestampError,
     PooledConnection,
     SynthesizeResult,
-    _auth_rejection,
+    _auth_rejection_status,
     _error_message,
     _PcmContinuityGuard,
     _session_context_texts,
@@ -261,23 +261,18 @@ class DoubaoTTSPool:
     async def _open(self) -> PooledConnection:
         if self._closing:
             raise RuntimeError("Doubao TTS pool is closing")
-        # Checked before the socket, because the whole point is to stop paying
-        # a handshake whose answer is already known. Logged once per suppressed
-        # attempt so the operator reading this session's start sees why the
-        # voice is missing rather than a bare timeout.
         if self._auth_latch.is_open(self.config.resource_id):
-            logger.info(
-                "Doubao auth latch open; skipping handshake resource_id=%s",
-                self.config.resource_id,
-            )
+            logger.info("Doubao TTS handshake category=auth_latch_skip http_status=unknown")
             raise DoubaoAuthRejectedError("Doubao auth latch is open")
         self._breaker.before_request()
         connect_id = str(uuid.uuid4())
         ws: ClientConnection | None = None
+        headers = None
         try:
+            headers = self.config.auth_headers(connect_id=connect_id)
             ws = await websockets.connect(
                 self.config.ws_url,
-                additional_headers=self.config.auth_headers(connect_id=connect_id),
+                additional_headers=headers,
                 open_timeout=self.config.connect_timeout_s,
                 max_size=10 * 1024 * 1024,
             )
@@ -298,7 +293,12 @@ class DoubaoTTSPool:
             if ws is not None:
                 with contextlib.suppress(Exception):
                     await ws.close()
-            if _auth_rejection(exc):
+            status = _auth_rejection_status(exc)
+            if headers is not None and ws is None and status is None:
+                logger.debug("Doubao TTS handshake category=handshake_failed http_status=unknown")
+            if status is not None:
+                if headers is not None and ws is None:
+                    logger.info("Doubao TTS handshake category=auth_rejected http_status=%d", status)
                 self._auth_latch.record_rejection(self.config.resource_id)
                 self.metrics.inc_media_metric(
                     "tts_auth_rejected_total",
