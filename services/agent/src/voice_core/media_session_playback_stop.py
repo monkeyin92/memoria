@@ -1051,21 +1051,17 @@ class MediaPlaybackStopMixin:
         *,
         source: str,
         handled_range: tuple[int | None, int | None] | None = None,
+        continuation: ASRResult | None = None,
     ) -> None:
         """Endpoint a device stop phrase or question heard while a reply holds the floor.
 
-        Only the stop phrase's own interval is committed
-        (``_scope_pending_turn_to``): earlier playback-window candidates would
-        otherwise merge into 「……停」, route as chat and stay held.  A stop
-        phrase or a content question also replaces the endpoint of an earlier
-        turn that holds no words (``_pinned_turn_holds_no_words``), which has
-        nothing to lose.
+        Scope the commit to the phrase itself so earlier input cannot absorb a stop.
+        A stop or content question may also replace an earlier wordless endpoint.
+        ``continuation`` captures a longer live hypothesis before final ingestion
+        clears the partial at the same capture boundary.
 
-        ``handled_range`` is the turn's range from before ``result`` was merged
-        into it.  A final that overlaps a range with a known end and does not
-        run on past it re-finalizes the turn the reply already answers, so it
-        never counts as a content barge (``_final_overlaps_handled_turn``); one
-        that keeps running is the owner speaking into the reply.
+        ``handled_range`` precedes this result. A final inside that range
+        re-finalizes input the reply already answers.
 
         A pinned stop retains its control route. A question stops playback and is answered.
         """
@@ -1077,9 +1073,13 @@ class MediaPlaybackStopMixin:
             return
         raw_text = result.text.strip()
         stop_text = self._resolve_stop_text(context, raw_text)
-        continuation = context.pending.longer_partial(result) if stop_text else None
+        if continuation is None and stop_text is not None:
+            continuation = context.pending.longer_partial(result)
         await_revision = (
-            continuation is not None and self._playback_barge_wanted(context, continuation.text)
+            stop_text is not None
+            and continuation is not None
+            and self._resolve_stop_text(context, continuation.text) is None
+            and self._playback_barge_wanted(context, continuation.text)
             and not self._playback_text_is_echo(context, continuation.text)
             and self._playback_input_guard_reason(context, continuation) is None
         )

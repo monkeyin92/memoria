@@ -232,7 +232,7 @@ class PendingTurn:
         if (partial is None or (partial.stream_epoch, partial.task_epoch, partial.sentence_id,
                                 partial.capture_start_sample) != (result.stream_epoch, result.task_epoch,
                                                                  result.sentence_id, result.capture_start_sample)
-                or partial.capture_end_sample <= result.capture_end_sample):
+                or partial.capture_end_sample < result.capture_end_sample):
             return None
         prefix, longer = _compact(result.text), _compact(partial.text)
         return partial if prefix and longer.startswith(prefix) and longer != prefix else None
