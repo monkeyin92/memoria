@@ -341,7 +341,12 @@ func (l *devicePriorityLane) pop() (deviceLaneItem, bool) {
 	for priority := 0; priority < 4; priority++ {
 		if len(l.queues[priority]) > 0 {
 			item := l.queues[priority][0]
-			l.queues[priority] = l.queues[priority][1:]
+			l.queues[priority][0] = deviceLaneItem{}
+			if len(l.queues[priority]) == 1 {
+				l.queues[priority] = l.queues[priority][:0]
+			} else {
+				l.queues[priority] = l.queues[priority][1:]
+			}
 			l.pending--
 			return item, true
 		}
@@ -367,7 +372,12 @@ func (l *devicePriorityLane) tryPop() (deviceLaneItem, bool) {
 			continue
 		}
 		item := l.queues[priority][0]
-		l.queues[priority] = l.queues[priority][1:]
+		l.queues[priority][0] = deviceLaneItem{}
+		if len(l.queues[priority]) == 1 {
+			l.queues[priority] = l.queues[priority][:0]
+		} else {
+			l.queues[priority] = l.queues[priority][1:]
+		}
 		l.pending--
 		if l.pending > 0 || l.closing {
 			l.signalNotifyLocked()
@@ -433,11 +443,12 @@ func (l *devicePriorityLane) stats() (pending int, oldestAudioAgeMS int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	oldest := int64(0)
+	now := l.currentTime()
 	for _, item := range l.queues[2] {
 		if item.kind != "audio" {
 			continue
 		}
-		if age := frameAgeMS(item.enqueuedAt, l.currentTime()); age > oldest {
+		if age := frameAgeMS(item.enqueuedAt, now); age > oldest {
 			oldest = age
 		}
 	}

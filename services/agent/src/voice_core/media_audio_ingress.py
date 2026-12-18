@@ -13,6 +13,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol
 
+import numpy as np
+
 from services.agent.src.observability.metrics import MetricsRegistry
 from services.agent.src.orchestration.state_machine import InteractionPhase
 from services.agent.src.voice_core.asr_stream_supervisor import ASRAcceptDecision
@@ -354,12 +356,12 @@ class MediaAudioIngress:
         existing ingestion path.
         """
 
-        if not MediaAudioIngress._is_silent_pcm(frame.payload):
-            return False
         runtime = getattr(context, "runtime", None)
         if getattr(runtime, "interaction_phase", None) is not InteractionPhase.LISTENING:
             return False
-        return not MediaAudioIngress._input_turn_open(context)
+        if MediaAudioIngress._input_turn_open(context):
+            return False
+        return MediaAudioIngress._is_silent_pcm(frame.payload)
 
     @staticmethod
     def _input_turn_open(context: _MediaVoiceSession) -> bool:
@@ -417,13 +419,11 @@ class MediaAudioIngress:
     def _is_silent_pcm(payload: bytes) -> bool:
         if not payload or len(payload) % 2:
             return False
-        for index in range(0, len(payload), 2):
-            sample = payload[index] | (payload[index + 1] << 8)
-            if sample & 0x8000:
-                sample = 0x10000 - sample
-            if sample > _LISTENING_SILENCE_PEAK:
-                return False
-        return True
+        samples = np.frombuffer(payload, dtype="<i2")
+        return (
+            int(samples.max()) <= _LISTENING_SILENCE_PEAK
+            and int(samples.min()) >= -_LISTENING_SILENCE_PEAK
+        )
 
     async def _accept_serialized(
         self,

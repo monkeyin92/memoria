@@ -243,15 +243,14 @@ class MemoryScopeService(DurableCaptureMixin, SharedVoteMixin):
         # authoritative relationship service and read through a narrow
         # grant-aware store context (never the worker role).
         grant_records = await self._grant_scoped_records(
-            subject_id=subject_id,
-            actor_subject_id=actor_subject_id,
-            scopes=scopes,
-            actor_family_space_id=actor_family_space_id,
-            now=now,
+            subject_id=subject_id, actor_subject_id=actor_subject_id,
+            scopes=scopes, actor_family_space_id=actor_family_space_id, now=now,
         )
+        visible_ids = {item.record_id for item in visible}
         for record in grant_records:
-            if record.record_id not in {item.record_id for item in visible}:
+            if record.record_id not in visible_ids:
                 visible.append(record)
+                visible_ids.add(record.record_id)
         return tuple(visible)
 
     async def _grant_scoped_records(

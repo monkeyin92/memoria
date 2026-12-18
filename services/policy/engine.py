@@ -600,6 +600,12 @@ class PolicyEngine:
             return self._decision(context, effect="deny", reason_code="action_fence_required")
         if not device_trust_allows(context.capability, context.device_trust):
             return self._decision(context, effect="deny", reason_code="device_untrusted")
+        if context.subject_category == "unknown":
+            return self._decision(
+                context, effect="deny", reason_code="subject_category_unverified"
+            )
+        if context.subject_category == "minor":
+            return self._decision(context, effect="deny", reason_code="capability_forbidden")
         if not binding_fence_ok(
             context.binding_id,
             context.binding_version,
@@ -694,6 +700,7 @@ class PolicyEngine:
             if context.capability == "family_shared_memory_approval":
                 if (
                     fence.voter_subject_id != context.actor_id
+                    or context.actor_id not in fence.required_approval_subject_ids
                     or fence.approval_decision is None
                     or fence.approval_decision.value != "confirm"
                 ):

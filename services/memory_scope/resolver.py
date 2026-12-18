@@ -153,6 +153,8 @@ class MemoryScopeResolver:
         """
         subject = context.subject
         policy = context.policy
+        if subject.subject_category == SubjectCategory.SUBJECT_CATEGORY_UNKNOWN.value:
+            return DeniedResolution.UNKNOWN_CATEGORY
         if subject.family_space_id is None:
             return DeniedResolution.MISSING_SOURCE
         if policy.has_obligation(OBLIGATION_PERSIST_AGGREGATE_ONLY):
@@ -213,7 +215,11 @@ class MemoryScopeResolver:
             scope=scope,
             persistable=True,
             reason_code="resolved",
-            raw_transcript_allowed=scope is not MemoryScope.MEMORY_SCOPE_GUARDIAN_SUMMARY,
+            raw_transcript_allowed=(
+                scope is not MemoryScope.MEMORY_SCOPE_GUARDIAN_SUMMARY
+                and context.subject.subject_category
+                != SubjectCategory.SUBJECT_CATEGORY_MINOR.value
+            ),
         )
 
     def speaker_confirmation_required(self, context: ResolutionContext) -> bool:

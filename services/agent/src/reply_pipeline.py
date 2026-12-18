@@ -33,9 +33,7 @@ from services.agent.src.agent_voice_profile import (
 )
 from services.agent.src.context_assembler import ContextAssembler
 from services.agent.src.contracts.ids import GenerationFence, same_turn_generation_allows
-from services.agent.src.duplex_runtime import (
-    DuplexRuntime,
-)
+from services.agent.src.duplex_runtime import DuplexRuntime
 from services.agent.src.llm_types import ChatContext, StopResponse, chunk_text
 from services.agent.src.mode_policy_client import ModePolicy
 from services.agent.src.orchestration.context_manager import ChatMessage
@@ -1322,9 +1320,11 @@ class ReplyPipeline(
                     for accepted_segment in held:
                         yield accepted_segment
                 repeat = follow_up.repeat_request(spoke=first_phrase_marked)
-                if repeat is not None:
-                    for accepted_segment in _ready_segments(repeat) or ():
-                        yield accepted_segment
+                if repeat is not None and cancellation.is_current(self._runtime.fence):
+                    accepted = _accept_segment(repeat)
+                    if accepted is not None:
+                        _mark_first_phrase()
+                        yield accepted
         except Exception:
             if realtime_request is None or not cancellation.is_current(self._runtime.fence):
                 raise

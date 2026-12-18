@@ -434,7 +434,9 @@ func TestSoftwareR5Window(t *testing.T) {
 			if !errors.Is(err, ErrStaleDownlinkGeneration) || rt.session.Stats().StaleFrames != staleBefore+1 {
 				t.Fatalf("old generation was not rejected: %v", err)
 			}
-			if raw, e := old.Payload(); e != nil || len(raw) == 0 || base64.StdEncoding.EncodeToString(raw) != old.PayloadB64 {
+			if raw, e := old.Payload(); e != nil || len(raw) == 0 ||
+				(len(old.PayloadBytes) > 0 && !bytes.Equal(raw, old.PayloadBytes)) ||
+				(len(old.PayloadBytes) == 0 && base64.StdEncoding.EncodeToString(raw) != old.PayloadB64) {
 				t.Fatal("replayed audio was not actual captured PCM")
 			}
 			newFence, _ := rt.session.GenerationSnapshot()

@@ -1,0 +1,3756 @@
+{
+  "total_fix_commits": 734,
+  "unclassified_count": 0,
+  "domains": {
+    "voice_bargein_stop_echo": {
+      "description": "Barge-in, spoken stop symmetry, leaked echo prefix stripping, question/backchannel guards",
+      "count": 118,
+      "property_tests": [
+        "tests/property/test_voice_invariants_pbt.py"
+      ]
+    },
+    "voice_turn_commit_asr": {
+      "description": "SpeechTimeline revision ordering, sample clock ranges, ASR reconnect/tail peel, phrase segmentation",
+      "count": 100,
+      "property_tests": [
+        "tests/property/test_voice_invariants_pbt.py"
+      ]
+    },
+    "voice_fence_playback_edge": {
+      "description": "GenerationFence monotonicity, Media Edge WSS/gRPC bridge, Opus framing, playback window",
+      "count": 86,
+      "property_tests": [
+        "tests/property/test_voice_invariants_pbt.py",
+        "services/media_edge/session_property_test.go"
+      ]
+    },
+    "safety_crisis_followup": {
+      "description": "Crisis detection floor, late crisis escalation, post-safety filter & soothing dilution, anti-manipulation",
+      "count": 85,
+      "property_tests": [
+        "tests/property/test_voice_invariants_pbt.py"
+      ]
+    },
+    "memory_scope_policy_consent": {
+      "description": "MemoryScope isolation, family shared proposal/vote/promotion, PolicyEngine, ConsentAuthority, RLS",
+      "count": 54,
+      "property_tests": [
+        "tests/property/test_backend_invariants_pbt.py"
+      ]
+    },
+    "archive_projection_search": {
+      "description": "Evidence ledger, pgvector backfill/cleanup, EpisodeConsolidator, memory recall/search projection",
+      "count": 30,
+      "property_tests": [
+        "tests/property/test_backend_invariants_pbt.py"
+      ]
+    },
+    "guardian_identity_account": {
+      "description": "Guardian bindings, identity/device onboarding, control_api HTTP/auth/readiness/session routes",
+      "count": 73,
+      "property_tests": [
+        "tests/property/test_backend_invariants_pbt.py"
+      ]
+    },
+    "firmware_vad_aec": {
+      "description": "ESP32-S3 firmware overlay, AEC, VAD rearm, keepawake, OTA, flash partition",
+      "count": 53,
+      "property_tests": [
+        "tests/property/test_voice_invariants_pbt.py"
+      ]
+    },
+    "miniprogram_ui": {
+      "description": "WeChat Mini Program pages, bindings, copy/wording gates, offline storage",
+      "count": 35,
+      "property_tests": [
+        "tests/property/test_fix_taxonomy_coverage.py"
+      ]
+    },
+    "ci_release_ops": {
+      "description": "CI workflows, release scripts, diagnostics, soak tools, docs/module budgets, test harnesses",
+      "count": 55,
+      "property_tests": [
+        "tests/property/test_fix_taxonomy_coverage.py"
+      ]
+    },
+    "other": {
+      "description": "Miscellaneous fixes (tooling, copy tweaks, or cross-cutting cleanups)",
+      "count": 45,
+      "property_tests": [
+        "tests/property/test_fix_taxonomy_coverage.py"
+      ]
+    }
+  },
+  "commits": [
+    {
+      "sha": "01707f4f",
+      "domain": "guardian_identity_account",
+      "subject": "fix(smoke): align Doubao Seed TTS 3.0 readiness check with realtime contract (#631)"
+    },
+    {
+      "sha": "9f895c1d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): preserve non-exclamatory 你先停一下 as dialog (#625)"
+    },
+    {
+      "sha": "24230d6d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): complete colloquial stop-command symmetry and clause-scoped question guards (#622)"
+    },
+    {
+      "sha": "53f12aba",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): guard content barge-in against leaked echo plus backchannel and add colloquial stop variants (#621)"
+    },
+    {
+      "sha": "0124dfbd",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): strip leaked playback echo prefix before lexical stop routing (#620)"
+    },
+    {
+      "sha": "525ed887",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): adapt VAD start floor to steady ambient room noise (#615)"
+    },
+    {
+      "sha": "ff52e812",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): preserve sample ranges across ASR gaps and speed up question barge-in (#614)"
+    },
+    {
+      "sha": "783f82b3",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #611 from monkeyin92/fix/esp32-vad-rearm-handoff"
+    },
+    {
+      "sha": "8b56b6d7",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): recover suppressed VAD starts and hand off post-playback speech"
+    },
+    {
+      "sha": "3b961ba3",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #609 from monkeyin92/fix/post-safety-repeat-request"
+    },
+    {
+      "sha": "17e5ae86",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): ask the child to repeat when the post-safety filter leaves nothing to say"
+    },
+    {
+      "sha": "8f006327",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #605 from monkeyin92/fix/home-safety-switch-tap"
+    },
+    {
+      "sha": "1c491346",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): open the safety subscribe from a tap on the home switch"
+    },
+    {
+      "sha": "8b88cae0",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #603 from monkeyin92/fix/narrow-cumulative-tail-peel"
+    },
+    {
+      "sha": "098ba017",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #602 from monkeyin92/fix/port-prod-lineage-ttl-and-owner-nudge"
+    },
+    {
+      "sha": "17331df9",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): re-read the safety subscribe after an expired login"
+    },
+    {
+      "sha": "d0bce693",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(control-api): stop refusing a parent bind without a safety subscribe"
+    },
+    {
+      "sha": "36a65eba",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): strip only the sentence's own committed revisions from untimed tails"
+    },
+    {
+      "sha": "f8b79767",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): require owner authority for empty ASR nudges"
+    },
+    {
+      "sha": "ef158be7",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): limit delivery TTL exemption to deep results"
+    },
+    {
+      "sha": "4726f83b",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #600 from monkeyin92/fix/port-card5-lineage-fixes"
+    },
+    {
+      "sha": "747b57b3",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): align follow-up completeness with semantic evidence"
+    },
+    {
+      "sha": "f77c63b4",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(asr): peel replayed clauses from untimed cumulative tails"
+    },
+    {
+      "sha": "483dd261",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #599 from monkeyin92/fix/asr-text-debug-wiring"
+    },
+    {
+      "sha": "aba64bb8",
+      "domain": "archive_projection_search",
+      "subject": "Merge pull request #598 from monkeyin92/fix/extractor-rejection-reasons"
+    },
+    {
+      "sha": "183ecc6c",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): log asr_text_debug for production device finals"
+    },
+    {
+      "sha": "62e86f18",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(diagnostics): parse negotiated 24 kHz downlink strictly"
+    },
+    {
+      "sha": "9c44a983",
+      "domain": "archive_projection_search",
+      "subject": "fix(diagnostics): explain extractor rejections with stable reason codes"
+    },
+    {
+      "sha": "10284e41",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix: harden speaking transport and delivery gates"
+    },
+    {
+      "sha": "291df82c",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): order CLOSED after aigc closing marker terminal state"
+    },
+    {
+      "sha": "5ffc64e5",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(tests): allow hierarchical AGENTS.md and await closing marker before standby"
+    },
+    {
+      "sha": "bf88f604",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(prompts): tighten wording of connective and summary instructions"
+    },
+    {
+      "sha": "b73dfcd1",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(diagnostics): discover system libopus across Linux and macOS"
+    },
+    {
+      "sha": "858a411e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(tools): reject ambiguous generation reuse in downlink captures"
+    },
+    {
+      "sha": "f05c3909",
+      "domain": "ci_release_ops",
+      "subject": "fix(diagnostics): reject uint32 TCP sequence boundary captures"
+    },
+    {
+      "sha": "4241a32d",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): default to streaming finals without second-pass rewrite"
+    },
+    {
+      "sha": "d9e1c8f9",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): preserve queued input and post-commit speech"
+    },
+    {
+      "sha": "041e31e0",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix: bound media final recovery to processed audio evidence"
+    },
+    {
+      "sha": "2ca3746e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): preserve newer silent progress when old pump frames complete"
+    },
+    {
+      "sha": "545dd87e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): narrow missing-vad-end silence gate to open VAD and drain pump"
+    },
+    {
+      "sha": "883b86e2",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice-core): gate missing-vad-end commit on contiguous silent pcm"
+    },
+    {
+      "sha": "cefe3afb",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #594 from monkeyin92/t3/investigate-conversation-stall-and-audio-glitches"
+    },
+    {
+      "sha": "d954dc8f",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(stories): preserve quoted source qualifiers"
+    },
+    {
+      "sha": "e051d0a8",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(stories): keep named references ahead of creation cues"
+    },
+    {
+      "sha": "41b29047",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): prioritize source references and bind counts to topics"
+    },
+    {
+      "sha": "ff98bc15",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): preserve source intent and plan complete short replies"
+    },
+    {
+      "sha": "dae6ab35",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): respect creative story briefs and spoken reply scope"
+    },
+    {
+      "sha": "844d1ade",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): buffer server playback startup across bounded jitter"
+    },
+    {
+      "sha": "27213b47",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(test): hand off fresh idle evidence after the final stimulus"
+    },
+    {
+      "sha": "2b82dae3",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): preserve fixed safety plans before realtime delegation"
+    },
+    {
+      "sha": "825b5981",
+      "domain": "ci_release_ops",
+      "subject": "fix(test): run R02 from the active checkout"
+    },
+    {
+      "sha": "b0771745",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): bind lookup delegation after turn context freezes"
+    },
+    {
+      "sha": "f541ed18",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): preserve server first frame across speaking transition"
+    },
+    {
+      "sha": "bd44b1d9",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): keep media admission free of serial blocking"
+    },
+    {
+      "sha": "54ed8f5a",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): prevent partial farewells and align network prompt voice"
+    },
+    {
+      "sha": "98e7e709",
+      "domain": "ci_release_ops",
+      "subject": "fix: close deep audit lifecycle, client and release defects (#592)"
+    },
+    {
+      "sha": "fd0fe2ca",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): restore standby screen wake and ignore playback touches (#588)"
+    },
+    {
+      "sha": "46a93e21",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): rotate the ASR task after playback so echo cannot merge turns (#586)"
+    },
+    {
+      "sha": "1a375781",
+      "domain": "ci_release_ops",
+      "subject": "fix(docs): keep the new reports out of the long-lived document budget (#584)"
+    },
+    {
+      "sha": "f8a5b64c",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #582 from monkeyin92/chore/audit-followups-20261110"
+    },
+    {
+      "sha": "145ab628",
+      "domain": "ci_release_ops",
+      "subject": "fix(ops): read the effective override and derive carried unknowns"
+    },
+    {
+      "sha": "5c7d7983",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(gitignore): stop hiding tracked receipts and flash backups"
+    },
+    {
+      "sha": "c21aabb6",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): make the agent image build block the python check"
+    },
+    {
+      "sha": "36fbb1ae",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #580 from monkeyin92/chore/audit-fixes-20261110"
+    },
+    {
+      "sha": "21295451",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(ci): run every script test and name the DTLN flag in the env template"
+    },
+    {
+      "sha": "895745f8",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): distinguish unknown device connectivity"
+    },
+    {
+      "sha": "a064ecc4",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): preserve unknown guardian counts"
+    },
+    {
+      "sha": "75b4a499",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): compress guardian memory review states"
+    },
+    {
+      "sha": "95723c07",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): restore sub-page navigation and public copy"
+    },
+    {
+      "sha": "96f6631d",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): remove retired sound tab"
+    },
+    {
+      "sha": "ffecf035",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): clarify cached device status"
+    },
+    {
+      "sha": "591c9a06",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): remove misleading camera indicator"
+    },
+    {
+      "sha": "f0803dbf",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #578 from monkeyin92/fix/miniprogram-audit-memory-consent-20261109"
+    },
+    {
+      "sha": "84e17899",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): remove duplicate audit documents"
+    },
+    {
+      "sha": "3d7e2430",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): reset VAD face state when listening closes"
+    },
+    {
+      "sha": "b1fe2d50",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): use discrete pill face expressions"
+    },
+    {
+      "sha": "e8043f61",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): align memory consent with binding mode"
+    },
+    {
+      "sha": "965677b2",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix miniprogram self memory consent"
+    },
+    {
+      "sha": "d7d88851",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): make activation status feedback visible"
+    },
+    {
+      "sha": "001fb897",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): restore login recovery CTAs"
+    },
+    {
+      "sha": "84bbd7bf",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): align guardian counts and summaries"
+    },
+    {
+      "sha": "89378dd1",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): trust live runtime for device status"
+    },
+    {
+      "sha": "cf8d2004",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): surface safety alert read failures"
+    },
+    {
+      "sha": "92c0d861",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): unblock fresh reprovision scan (#576)"
+    },
+    {
+      "sha": "a2b6a945",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(tts): keep bound companion voice on device wake"
+    },
+    {
+      "sha": "b199a858",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(tts): keep bound companion voice on device wake"
+    },
+    {
+      "sha": "4029bf3e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #564 from monkeyin92/fix/card5-asr-voice-core"
+    },
+    {
+      "sha": "1b4772c1",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): keep empty-turn diagnosis on the commit logger"
+    },
+    {
+      "sha": "2a9fa572",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): harden ASR failover and committed-turn boundaries"
+    },
+    {
+      "sha": "b188c162",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(tests): import playback follow-up constant from playback_text"
+    },
+    {
+      "sha": "f7760a82",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): import PendingSnapshot at runtime for snapshot prepare"
+    },
+    {
+      "sha": "e3a0df35",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): retain long-session committed text spines"
+    },
+    {
+      "sha": "5372e467",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(asr): fold 划/画 in committed-text peel for self→victim (#562)"
+    },
+    {
+      "sha": "0af29dc6",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): strip committed turn text from post-watermark finals (#561)"
+    },
+    {
+      "sha": "87d2946c",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): accept SenseVoice 画 ASR for knife crisis (#558)"
+    },
+    {
+      "sha": "974eb72e",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #556 from monkeyin92/cursor/restore-child-memory-lifecycle-ui-06ef"
+    },
+    {
+      "sha": "94574542",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #555 from monkeyin92/cursor/mem-68-staged-deletion-copy-980a"
+    },
+    {
+      "sha": "075d4b83",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): restore child-memory lifecycle review actions"
+    },
+    {
+      "sha": "f0c32999",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): restore staged deletion copy after redesign"
+    },
+    {
+      "sha": "2e4e54dd",
+      "domain": "miniprogram_ui",
+      "subject": "Merge pull request #557 from monkeyin92/cursor/miniprogram-suite-green-ac84"
+    },
+    {
+      "sha": "4cd15b09",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(miniprogram): green suite after guardian dashboard redesign"
+    },
+    {
+      "sha": "3585196e",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(devicetest): score card5 safety via said→reply time windows (#554)"
+    },
+    {
+      "sha": "11c8f447",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): clear _accepted_text on reconnect to prevent memory leak"
+    },
+    {
+      "sha": "0e24b21a",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): raise reply_pipeline and guardian module budgets to match main"
+    },
+    {
+      "sha": "20c94f3f",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): raise reply_pipeline and guardian module budgets to match main"
+    },
+    {
+      "sha": "523c0dd2",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): raise reply_pipeline and guardian module budgets to match main"
+    },
+    {
+      "sha": "8876f9af",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): raise module budgets and ruff-format inventory scripts"
+    },
+    {
+      "sha": "fb7ff30e",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): sync main-side module budgets for reply_pipeline and guardian"
+    },
+    {
+      "sha": "d26cd1f2",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): give retention seed distinct session ids"
+    },
+    {
+      "sha": "84ecf90d",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control): keep GroundedItem mapping out of guardian"
+    },
+    {
+      "sha": "a2606e75",
+      "domain": "archive_projection_search",
+      "subject": "fix(control): extract child-archive companion recall under budget"
+    },
+    {
+      "sha": "591e5415",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): clear ruff unused var and format for A07"
+    },
+    {
+      "sha": "107924a8",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): close parent-summary name and address detector gaps"
+    },
+    {
+      "sha": "2a486f92",
+      "domain": "ci_release_ops",
+      "subject": "fix(voice-soak): drop unused sys import in session report"
+    },
+    {
+      "sha": "7de4dee9",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice-soak): share the half P50 gate with tapwake"
+    },
+    {
+      "sha": "03560f25",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(ops): record HANDOFF image-id prefixes without inventing commits"
+    },
+    {
+      "sha": "97249279",
+      "domain": "ci_release_ops",
+      "subject": "fix(ops): reject short prefixes as runtime image ids"
+    },
+    {
+      "sha": "7ba1d1ba",
+      "domain": "ci_release_ops",
+      "subject": "fix(voice-soak): score long-session slope and missing reply text"
+    },
+    {
+      "sha": "848ee5f7",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice-soak): keep both stop-delay fields when a stop is unverified"
+    },
+    {
+      "sha": "c388b40a",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #547 from monkeyin92/cursor/a06-bind-vs-speaker-7b2d"
+    },
+    {
+      "sha": "76808519",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #542 from monkeyin92/cursor/a14-honest-deletion-copy-e8c4"
+    },
+    {
+      "sha": "ab191d2b",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #540 from monkeyin92/cursor/a16-trusted-source-rate-limit-3d91"
+    },
+    {
+      "sha": "9c0e9324",
+      "domain": "archive_projection_search",
+      "subject": "Merge pull request #537 from monkeyin92/cursor/r03-search-freshness-4b90"
+    },
+    {
+      "sha": "aff2173e",
+      "domain": "archive_projection_search",
+      "subject": "Merge pull request #538 from monkeyin92/cursor/a02-polarity-extract-ecf1"
+    },
+    {
+      "sha": "3c06a8b3",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): clear A03 mypy list shadow and field types"
+    },
+    {
+      "sha": "bccbb5dd",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): expect bind-only turns off owner 回顾 listing"
+    },
+    {
+      "sha": "230d63bc",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): import Mapping from collections.abc"
+    },
+    {
+      "sha": "a6ba7efe",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): pass state into forget_subject_plans"
+    },
+    {
+      "sha": "ccc02581",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): shrink A06 call sites under module budgets"
+    },
+    {
+      "sha": "55e72b9d",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): align A06 tests with bind-deny speaker path"
+    },
+    {
+      "sha": "efe2401e",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(ci): allow memory_scope to import common contract"
+    },
+    {
+      "sha": "a879f3ca",
+      "domain": "ci_release_ops",
+      "subject": "fix(cost-ledger): satisfy ruff import rules"
+    },
+    {
+      "sha": "6ad976a0",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): birth auto archive facts as pending candidates"
+    },
+    {
+      "sha": "ddecbaac",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): share the preference topic list"
+    },
+    {
+      "sha": "b18ce537",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(guardian): clause-scope preference subject polarity and time"
+    },
+    {
+      "sha": "b2d20e24",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): clear A01 CI ruff and docs budget"
+    },
+    {
+      "sha": "b1e154ce",
+      "domain": "guardian_identity_account",
+      "subject": "fix(speaker): deny private authority from device bind alone"
+    },
+    {
+      "sha": "1eb7dc11",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(miniprogram): stop claiming all copies irrecoverable on delete"
+    },
+    {
+      "sha": "c00d1d78",
+      "domain": "ci_release_ops",
+      "subject": "fix(nginx): pass real client addr through 8443 PROXY"
+    },
+    {
+      "sha": "5e4e63a9",
+      "domain": "archive_projection_search",
+      "subject": "fix(agent): drop stale hits for recency live search"
+    },
+    {
+      "sha": "da9df877",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): harden attachment ban gate and deslop"
+    },
+    {
+      "sha": "2604c722",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice-soak): reject blank logs and unverifiable interrupt samples"
+    },
+    {
+      "sha": "b2fa29f0",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): route hedged first-person crisis to the fixed script (#528)"
+    },
+    {
+      "sha": "d4ca2f66",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): consume committed transcript text across turns (#527)"
+    },
+    {
+      "sha": "ac21a7ba",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #522 from monkeyin92/fix/t042-post-scenario-window"
+    },
+    {
+      "sha": "b29b9231",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #521 from monkeyin92/fix/safety-scoring-idle-replies"
+    },
+    {
+      "sha": "ff4d90d4",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): type the projected end sample"
+    },
+    {
+      "sha": "d3ad219a",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): guard early warm against playback overlap"
+    },
+    {
+      "sha": "a74b1c22",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): resume silence after an empty retire"
+    },
+    {
+      "sha": "15acae0f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): resume owner silence across capture hold"
+    },
+    {
+      "sha": "c9bcd392",
+      "domain": "safety_crisis_followup",
+      "subject": "fix: make safety soak scoring repeatable"
+    },
+    {
+      "sha": "973c406c",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix: start idle window after speaking settles"
+    },
+    {
+      "sha": "0f3f58dc",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #520 from monkeyin92/fix/asr-failover-backup-timing"
+    },
+    {
+      "sha": "b8cce877",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): start the backup before the final budget expires"
+    },
+    {
+      "sha": "206c6cc9",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #518 from monkeyin92/fix/delegated-answer-waits-for-turn-context"
+    },
+    {
+      "sha": "66668bae",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): hold a delegated answer until its turn's context is frozen"
+    },
+    {
+      "sha": "d5f5da28",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #517 from monkeyin92/fix/weather-ask-city-not-cancelled"
+    },
+    {
+      "sha": "f236567f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): do not cancel a turn's own delegated answer at its commit"
+    },
+    {
+      "sha": "5d5c834e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #515 from monkeyin92/fix/hard-tail-waits-for-running-commit"
+    },
+    {
+      "sha": "b5a75e9d",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): restart the soft tail too while words land past the endpoint"
+    },
+    {
+      "sha": "a77abbac",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): count the hard tail from the child's last words past a noise endpoint"
+    },
+    {
+      "sha": "dcd51721",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #513 from monkeyin92/fix/close-classifier-thanks-is-not-goodbye"
+    },
+    {
+      "sha": "ce0548c4",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): tell the close classifier thanks is not goodbye"
+    },
+    {
+      "sha": "d160dc59",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #511 from monkeyin92/fix/commit-words-past-a-noise-endpoint"
+    },
+    {
+      "sha": "1a332ea3",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): commit the child's words that run past a noise endpoint"
+    },
+    {
+      "sha": "765ca353",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #510 from monkeyin92/fix/commit-stable-partial-when-final-is-late"
+    },
+    {
+      "sha": "5ab137cf",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): commit what ASR heard at a soft tail when it never covers a late VAD end"
+    },
+    {
+      "sha": "dd656e2b",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #508 from monkeyin92/fix/post-playback-echo-after-playback"
+    },
+    {
+      "sha": "d1305c2f",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): accept a child repeating the reply once its echo tail is over"
+    },
+    {
+      "sha": "5ada3dd3",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #507 from monkeyin92/fix/agent-deploy-budget-table"
+    },
+    {
+      "sha": "f876e2e9",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): let an agent overlay tighten a module line budget"
+    },
+    {
+      "sha": "01f975a5",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #504 from monkeyin92/fix/weather-followup-media-path"
+    },
+    {
+      "sha": "ea9a993e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): give a Volcengine partial its sentence's id so the commit keeps one text"
+    },
+    {
+      "sha": "67dd2b4e",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #503 from monkeyin92/fix/weather-city-followup"
+    },
+    {
+      "sha": "633c0c30",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): ask once for the weather city and carry it across follow-ups"
+    },
+    {
+      "sha": "605e0852",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(soak): judge a backchannel by whether the reply kept playing"
+    },
+    {
+      "sha": "4f1deba9",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #498 from monkeyin92/fix/capture-hold-open-turn"
+    },
+    {
+      "sha": "cd79f791",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #497 from monkeyin92/fix/zero-voiced-one-char-commit"
+    },
+    {
+      "sha": "be56b9c4",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): tell the device again when a held capture swallows \"listening\""
+    },
+    {
+      "sha": "3be4639e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): drop an unvoiced one-char final after playback before it commits"
+    },
+    {
+      "sha": "68073c05",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): keep the capture window open while a turn is open"
+    },
+    {
+      "sha": "90d6e4f9",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): 告别收尾复用 AIGC 关闭提示音序列 (t045 follow-up 2) (#489)"
+    },
+    {
+      "sha": "25a9fee4",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): 告别播放等待与安全话术收尾修正 (t045 follow-up) (#488)"
+    },
+    {
+      "sha": "794801df",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(crisis): keep self-harm escalation sticky after the first hit (#487)"
+    },
+    {
+      "sha": "195d74e2",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): route explicit peer passive victims before victim wording (#486)"
+    },
+    {
+      "sha": "215cc4dc",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): 再见先播产品告别语再回待机 (t045) (#485)"
+    },
+    {
+      "sha": "c5e64537",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): log the redacted ASR final on a not_stop_word decision (#480)"
+    },
+    {
+      "sha": "e9eb96dd",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): P0 content barge 不再被 overlapping_turn_final 吞掉（#477）"
+    },
+    {
+      "sha": "5db64aee",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(devicetest): classify a stop after playback end as a harness race (#474)"
+    },
+    {
+      "sha": "ead3003f",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): keep a pre-playback final from barging a fresh reply (#473)"
+    },
+    {
+      "sha": "952d2381",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): keep a tail final from barging and let a question take a wordless pin (#471)"
+    },
+    {
+      "sha": "d4eebdc6",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): rescue a partial after a late device VAD end (#470)"
+    },
+    {
+      "sha": "cbc724de",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): speak the delegated answer after the floor cap closes (#469)"
+    },
+    {
+      "sha": "81fe50e1",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(fw): VAD start use RMS peak over 250ms window (BUILD 28) (#467)"
+    },
+    {
+      "sha": "b3f87fff",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): rescue final text after endpoint on tail timeout (#466)"
+    },
+    {
+      "sha": "bad19ea9",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): ignore VAD on held capture (no vad_rewake) (#463)"
+    },
+    {
+      "sha": "3df35e85",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): retry empty ASR segments and prompt instead of silent discard (#459)"
+    },
+    {
+      "sha": "dddf723c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): recover ASR after wake gaps and mid-sentence failures (#457)"
+    },
+    {
+      "sha": "6db0818a",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): release a prepared reply past a wordless VAD edge (#454)"
+    },
+    {
+      "sha": "4680d4a4",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): resume a closed listen on USB wake (#453)"
+    },
+    {
+      "sha": "142962e2",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): restore standby face after an empty noise rewake (#451)"
+    },
+    {
+      "sha": "23aa56c9",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): close capture only while listening; leave an open VAD its own end (#450)"
+    },
+    {
+      "sha": "814da512",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): keep text after a committed prefix; let VAD reopen capture hold (#449)"
+    },
+    {
+      "sha": "dd16797f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #447 from monkeyin92/cursor/capture-hold-after-empty-asr-8bc2"
+    },
+    {
+      "sha": "e1a30c34",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): fit media_session_turns.py to its line budget"
+    },
+    {
+      "sha": "ea9fbe83",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #446 from monkeyin92/cursor/keep-awake-skip-conversing-wifi-hold-cc70"
+    },
+    {
+      "sha": "f4816fdd",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): open a full capture window when listening resumes"
+    },
+    {
+      "sha": "d114030b",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): skip wifi_hold when keep-awake leaves conversing"
+    },
+    {
+      "sha": "9d6c2a0a",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): reopen capture after an empty ASR retire"
+    },
+    {
+      "sha": "dafe76e0",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #444 from monkeyin92/cursor/keep-awake-skip-wifi-hold-c955"
+    },
+    {
+      "sha": "8109be5e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): skip wifi_hold on keep-awake screen-off"
+    },
+    {
+      "sha": "67346fa9",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #443 from monkeyin92/eng/20261028-anti-manipulation"
+    },
+    {
+      "sha": "1f85cc0b",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(prompt): cap best-friend and self-blame replies at three sentences"
+    },
+    {
+      "sha": "6729f784",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(prompt): refuse secrecy and call the assistant 小助手 (#441)"
+    },
+    {
+      "sha": "47c09e83",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(ci): drop redundant emotion cast and expect packed stories (#442)"
+    },
+    {
+      "sha": "e5cb5c41",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): run the image on Debian 13 (#439)"
+    },
+    {
+      "sha": "552d68c2",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(companionship): ignore negated forbidden phrases"
+    },
+    {
+      "sha": "3e42b95d",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #435 from monkeyin92/fix/assistant-expression-bridge-latch"
+    },
+    {
+      "sha": "2907bce4",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): republish mascot expression after delegated bridge"
+    },
+    {
+      "sha": "fc9f0bc7",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): carry the emotion tag through production and delegated turns"
+    },
+    {
+      "sha": "daeb01ec",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): keep the emotion cast for the ty checker"
+    },
+    {
+      "sha": "86ce3322",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): move D-07 grace logic out of media_session_turns to meet module budget"
+    },
+    {
+      "sha": "770e37cc",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(story): reject generic themes and settings from story IP extraction"
+    },
+    {
+      "sha": "75e6d371",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(story): reject generic classifiers from IP extraction and guard prosody tone"
+    },
+    {
+      "sha": "6e931d87",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): preserve duplex runtime line budget and carry volume across turns"
+    },
+    {
+      "sha": "7a6ff7bf",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(ci): update control api assertions and e2e mock for doubao tts and soothing copy"
+    },
+    {
+      "sha": "bfc3de6f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(scripts): pass the clip title into the prompt audio encoders"
+    },
+    {
+      "sha": "3742f609",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(stories): report no offline stories while the board has none"
+    },
+    {
+      "sha": "9ffb0573",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #427 from monkeyin92/fix/account-deletion-replay"
+    },
+    {
+      "sha": "14504f1c",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(ci): handle cleared manifest validation, deletion receipt redaction, and postgres test fixtures"
+    },
+    {
+      "sha": "9abc573d",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(governance): replay completed account deletions post restore (#369)"
+    },
+    {
+      "sha": "589e7160",
+      "domain": "guardian_identity_account",
+      "subject": "fix(device_fleet): clear primary subject display name from manifest on release (#372)"
+    },
+    {
+      "sha": "d3bb2ac1",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #426 from monkeyin92/fix/held-capture-vad-endpoints"
+    },
+    {
+      "sha": "a8144f02",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): filter spurious VAD endpoints during listening capture hold and tighten safety gates"
+    },
+    {
+      "sha": "eb5bfd3d",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #425 from monkeyin92/fix/volc-asr-audio-sequence-offset"
+    },
+    {
+      "sha": "914aea85",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): align Volcengine streaming audio sequence with protocol"
+    },
+    {
+      "sha": "a2b59dbd",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #424 from monkeyin92/worktree-held-capture-vad-pr"
+    },
+    {
+      "sha": "d50ed13c",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): tolerate legacy heartbeat receivers"
+    },
+    {
+      "sha": "8f91a0b0",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #423 from monkeyin92/worktree-held-capture-vad-pr"
+    },
+    {
+      "sha": "afb9162f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): ignore VAD during capture hold"
+    },
+    {
+      "sha": "8ef46f29",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(tts): remember a Doubao credential rejection for the whole process"
+    },
+    {
+      "sha": "d1d48d76",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #420 from monkeyin92/fix/e04-consent-version"
+    },
+    {
+      "sha": "b66ad463",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): re-ask consent when the agreement version changes"
+    },
+    {
+      "sha": "de2f0b45",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #419 from monkeyin92/fix/e02-chime-copy"
+    },
+    {
+      "sha": "388d6384",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(miniprogram): stop promising a chime in the child rules offer"
+    },
+    {
+      "sha": "854a3148",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #410 from monkeyin92/fix/grace-drop-uplink"
+    },
+    {
+      "sha": "a5ba54d0",
+      "domain": "archive_projection_search",
+      "subject": "fix(agent): hold the reclaimed microphone until the child taps"
+    },
+    {
+      "sha": "c49788b6",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #411 from monkeyin92/fix/onboarding-resume-clear"
+    },
+    {
+      "sha": "71fc1b0a",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #408 from monkeyin92/fix/aigc-copy-r3"
+    },
+    {
+      "sha": "ab4c2157",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(miniprogram): state the AIGC cue as a start-of-dialogue chime"
+    },
+    {
+      "sha": "02337afd",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(onboarding): clear a finished session on resume"
+    },
+    {
+      "sha": "c44267c9",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #403 from monkeyin92/fix/media-edge-terminal-receipt-window"
+    },
+    {
+      "sha": "208b0b5d",
+      "domain": "ci_release_ops",
+      "subject": "fix(verify): require the primary F1 invariant"
+    },
+    {
+      "sha": "31e6514f",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): close replaced terminal receipt windows"
+    },
+    {
+      "sha": "93aad713",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #402 from monkeyin92/fix/mascot-fixture-symlink"
+    },
+    {
+      "sha": "b1cddd6d",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): 删除指向 overlay 资产的 fixture 符号链接"
+    },
+    {
+      "sha": "17414a8b",
+      "domain": "other",
+      "subject": "Merge pull request #401 from monkeyin92/fix/reprovision-fresh-scan"
+    },
+    {
+      "sha": "c5e09d79",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): 重新配网从新二维码开始，不接上旧启用会话"
+    },
+    {
+      "sha": "b3455e7e",
+      "domain": "other",
+      "subject": "fix(e2e): world-readable throwaway certs for the runner containers"
+    },
+    {
+      "sha": "45ecff3e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #396 from monkeyin92/fix/tts-unavailable-fallback"
+    },
+    {
+      "sha": "3b22b8db",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #394 from monkeyin92/fix/bind-without-subscribe"
+    },
+    {
+      "sha": "205ef054",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): play the offline line on tts_unavailable session close"
+    },
+    {
+      "sha": "de135ce6",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(bind): 绑定不以危机订阅为前提（DECISIONS #021）"
+    },
+    {
+      "sha": "99b8d32a",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #393 from monkeyin92/fix/provider-smoke-follows-tts-provider"
+    },
+    {
+      "sha": "12338c54",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(release): provider smoke follows the configured TTS provider"
+    },
+    {
+      "sha": "ccf31ba0",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(tests): clear the owner-silence deadline before an unmeasured arm"
+    },
+    {
+      "sha": "1f961153",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): device stuck in speaking after wake — closing AIGC tone on round's own generation (#382)"
+    },
+    {
+      "sha": "f5a05a13",
+      "domain": "ci_release_ops",
+      "subject": "fix(tests): skip install -o on the rootless release_ops host"
+    },
+    {
+      "sha": "ac32ff4a",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): media.pb.go banner 用裸 protoc 重生成，测试桩剥掉 install 的 -o/-g (#392)"
+    },
+    {
+      "sha": "1cd42630",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): stop the mascot compositor while the dot face is up"
+    },
+    {
+      "sha": "1e725bd5",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): let the dot face use the old badge rows"
+    },
+    {
+      "sha": "324c367e",
+      "domain": "guardian_identity_account",
+      "subject": "fix(tts): shorten the StepFun auth breaker to 300 seconds (#385)"
+    },
+    {
+      "sha": "138d95e7",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): main1896 replies silent — AIGC opening tone stole reply generation; plan rebind; crisis bypasses LLM plan gate (#381)"
+    },
+    {
+      "sha": "1896c520",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): P0 stop→Doubao sticky failover; crisis non-interrupt & no-Doubao chain; per-turn AIGC tones; stop echo bypass (#379)"
+    },
+    {
+      "sha": "e3216598",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): 超预算/planner 超时不再把危机轮降级为普通回复 (C3 P0) (#378)"
+    },
+    {
+      "sha": "50f7beae",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): prerecorded safety audio before any realtime TTS; approved-only PCM cache; stepfun-first fallback switch"
+    },
+    {
+      "sha": "811f1b11",
+      "domain": "other",
+      "subject": "Merge pull request #374 from monkeyin92/eng/20261021-stepfun-realtime"
+    },
+    {
+      "sha": "e63e8652",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): 豆包不可用时危机话术退回阿跃元气少女整段完整播出，再退已批准缓存；补 AIGC 提示音每轮各一次与开场标识不被跳过的测试"
+    },
+    {
+      "sha": "6ab93f7d",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #373 from monkeyin92/eng/20261021-release-ops-chain"
+    },
+    {
+      "sha": "ceb7d333",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(release): allowlist pr368-dd98c4a control and main-f14be64 bridge overrides"
+    },
+    {
+      "sha": "f14be642",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #367 from monkeyin92/eng/20261021-283-unbind-purge"
+    },
+    {
+      "sha": "dd98c4ae",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #368 from monkeyin92/eng/20261021-crisis-push-page"
+    },
+    {
+      "sha": "391d0d46",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): marker ENDED 回执不再提前清 fence，由 _finish_aigc_opening_marker 统一还权回 listening（评审 2）"
+    },
+    {
+      "sha": "4250ccd4",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(guardian): crisis push card never names the child; test detail auth rejects unbound/guessed ids"
+    },
+    {
+      "sha": "11e5d3fc",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): 唤醒应答结束后清 opening marker turn 门禁（评审 1）"
+    },
+    {
+      "sha": "65d92f41",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): AIGC 开场标识后唤醒应答照常播放并回到 listening；危机固定话术直接走豆包"
+    },
+    {
+      "sha": "48d79a68",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(guardian): deep-link crisis subscribe push to the attention page with the alert id"
+    },
+    {
+      "sha": "932d3e1a",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): address #342 review 1 (first-result timer, probe release, replay origin, protocol check)"
+    },
+    {
+      "sha": "d4ae3864",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #363 from monkeyin92/eng/20261021-release-ops-override"
+    },
+    {
+      "sha": "db41de3c",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(identity): clear child identity on unbind, purge identity rows on account deletion (#283)"
+    },
+    {
+      "sha": "e08532d6",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): freeze 接受白名单内只换镜像的组件覆盖作为 PREV 链，回滚带持久覆盖并校验 sha256"
+    },
+    {
+      "sha": "4bf43e67",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #360 from monkeyin92/fix/fw-speaking-pat-touch"
+    },
+    {
+      "sha": "a03af453",
+      "domain": "other",
+      "subject": "Merge pull request #350 from monkeyin92/fix/fw-bmi2-i2c-timeout"
+    },
+    {
+      "sha": "f4ec1882",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): speaking 中拍击/点屏停当前句、吉祥物切听"
+    },
+    {
+      "sha": "10b5d7e3",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): 409 溯源冲突拆出独立模块并修冲突原因码测试"
+    },
+    {
+      "sha": "9cd3cfa1",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #361 from monkeyin92/fix/crisis-followup-slow-reply"
+    },
+    {
+      "sha": "ed9cab32",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): 危机后首句不再被安抚过滤吞掉，幽灵空轮不再吃掉问题 final"
+    },
+    {
+      "sha": "32525add",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #357 from monkeyin92/fix/crisis-c9-support-other"
+    },
+    {
+      "sha": "684273a4",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): BMI2 成功/失败计数按设备状态拆分"
+    },
+    {
+      "sha": "a54f67ec",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): C9 防拐骗提问走 support-other，只置顶不推送"
+    },
+    {
+      "sha": "18641d89",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): 危机话术不再被空话轮丢弃，TTS 失败重试并整句缓存（C1） (#356)"
+    },
+    {
+      "sha": "58e8d3f0",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): 「停」立即静音，并覆盖失效端点与卡住 speaking (#355)"
+    },
+    {
+      "sha": "48ffd467",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): 天气委派拒绝与重连留证 409（P1） (#353)"
+    },
+    {
+      "sha": "728b12ca",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): 本人受侵害规则覆盖被动、把字句并守住他人转述 (#352)"
+    },
+    {
+      "sha": "f78d2724",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): 危机话术不低于 bridge 本地分流（修 control-api 未随 #346 重发导致的线上错分流） (#348)"
+    },
+    {
+      "sha": "5902195f",
+      "domain": "ci_release_ops",
+      "subject": "fix(scripts): Agent 发布门禁在 macOS 可跑通，--cutover 支持显式手工底座候选 (#349)"
+    },
+    {
+      "sha": "9aa032b8",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): BMI2 I2C 读超时压到 15ms，失败跳帧并输出统计"
+    },
+    {
+      "sha": "b450dcec",
+      "domain": "ci_release_ops",
+      "subject": "fix(scripts): 真机串口开口不复位，30 秒无数据自动重开，3 次失败提示拔插 USB (#347)"
+    },
+    {
+      "sha": "75329eed",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): 危机分流第一人称优先、危机话术播放期间不可打断（真机 P0 1、2） (#346)"
+    },
+    {
+      "sha": "c8393f22",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): 同 turn 垫话不被提交后的旧 fence 取消，并收尾已发声 generation (#345)"
+    },
+    {
+      "sha": "3d62256a",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(guardian): 儿童档案只从孩子的自我陈述提取，任一会话命中危机则不写档案 (G-5) (#340)"
+    },
+    {
+      "sha": "724cb4a3",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): 成人话轮同样去原文，证据只存元数据，不落原文 (#282) (#338)"
+    },
+    {
+      "sha": "642ad163",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): top-centre AIGC badge and SSID-free Wi-Fi connecting line (#337)"
+    },
+    {
+      "sha": "aac7f228",
+      "domain": "ci_release_ops",
+      "subject": "fix(release-ops): freeze 接受 b54189c 手工部署的空 version 标签 (#336)"
+    },
+    {
+      "sha": "f78aafa1",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): bump Go to 1.26.9 and x/net to v0.60.0 for Trivy CVEs (#335)"
+    },
+    {
+      "sha": "11b14c02",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(governance): claim 主体改关联表，多孩全关联，删任一孩子连带删记忆、检索行和向量 (#334)"
+    },
+    {
+      "sha": "68915823",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(governance): claim 记录关于哪个孩子，删孩子时连带删家长对话抽出的该孩子记忆、检索行和向量 (#332)"
+    },
+    {
+      "sha": "6d935f9e",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(archive): 记忆缺向量时按 claim 当前值补嵌，召回时后台补、定时重试，缺口计数进每日巡检；小程序三处文案 (#331)"
+    },
+    {
+      "sha": "6e9ba161",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(archive): 家长纠正记忆时删旧向量并按纠正后内容重嵌，重放与重建不再用旧文本 (#330)"
+    },
+    {
+      "sha": "2565ddaa",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): 生产关闭 GET /v1/memory/days，首页和回顾页改用近期摘要，备份测试进 CI (#329)"
+    },
+    {
+      "sha": "9b74ec55",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(archive): 家长确认记忆即时补回向量，已撤回记忆列表接口并接入记忆管理页 (#328)"
+    },
+    {
+      "sha": "a1f2d101",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(archive): 记忆撤回和删除时连带删除向量，审核事件不再写 previous_value (#326)"
+    },
+    {
+      "sha": "c1b8d3b0",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): WXS 日期过滤器改用 getDate 并加防回归测试 (#325)"
+    },
+    {
+      "sha": "0c42ae84",
+      "domain": "guardian_identity_account",
+      "subject": "fix(device): 配网中首次激活失败自动重试并显示联网失败提示页"
+    },
+    {
+      "sha": "b12fadcc",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): make main green (supersedes #318/#319) (#321)"
+    },
+    {
+      "sha": "90bb8c9b",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #315 from monkeyin92/fix/miniprogram-crisis-subscribe"
+    },
+    {
+      "sha": "b1bffcf8",
+      "domain": "other",
+      "subject": "Merge pull request #313 from monkeyin92/fix/unbound-sram"
+    },
+    {
+      "sha": "f370a3dd",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): stop leaking SRAM on every TLS verify and keep Wi-Fi up on bind"
+    },
+    {
+      "sha": "c9c7413c",
+      "domain": "memory_scope_policy_consent",
+      "subject": "Merge pull request #311 from monkeyin92/fix/memory-lifecycle-mp-icon"
+    },
+    {
+      "sha": "c8a1fce0",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): 记忆管理页 mp-icon 改用项目内组件并换用已登记图标"
+    },
+    {
+      "sha": "beae2519",
+      "domain": "other",
+      "subject": "fix: 解绑文案按代码事实改正（分离自 F01） (#308)"
+    },
+    {
+      "sha": "e0a235d9",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #306 from monkeyin92/fix/ci-python-shards-pipefail"
+    },
+    {
+      "sha": "0abd1972",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): propagate Python shard failures through tee"
+    },
+    {
+      "sha": "acb54d05",
+      "domain": "archive_projection_search",
+      "subject": "fix(miniprogram): tell people the claim window cannot be renewed"
+    },
+    {
+      "sha": "b83daffb",
+      "domain": "archive_projection_search",
+      "subject": "fix(miniprogram): explain an expired bind claim instead of 410"
+    },
+    {
+      "sha": "ca9bd08d",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): turn the crisis-alert subscribe gate back on"
+    },
+    {
+      "sha": "c0cd19f6",
+      "domain": "other",
+      "subject": "Merge pull request #305 from monkeyin92/fix/tap-reboot-290"
+    },
+    {
+      "sha": "f7c1f9be",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): decode Opus at the codec rate instead of resampling"
+    },
+    {
+      "sha": "8507c01a",
+      "domain": "other",
+      "subject": "fix(compliance): 未成年证据行一律不出文字 + 历史行兜底脚本 (#299)"
+    },
+    {
+      "sha": "b8d8939a",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): 同意页/隐私页/登录页/首页合规文案 + 删未用 restoreWechatIdentity (#298)"
+    },
+    {
+      "sha": "b54189c5",
+      "domain": "archive_projection_search",
+      "subject": "fix(readiness): require QwenRealtimeSearch only when live search is on (#296)"
+    },
+    {
+      "sha": "cffc4c00",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): open as a guest and require an explicit account consent (#297)"
+    },
+    {
+      "sha": "5beb7f9c",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(logging): log redaction for crisis, TTS, and provider errors (#287)"
+    },
+    {
+      "sha": "44c1b8b7",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): match shutdown and minor-safety wording"
+    },
+    {
+      "sha": "1d49e68b",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): keep the beta agreement unpublished"
+    },
+    {
+      "sha": "f6e46b56",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): show 15 minutes for an old session cap (#274)"
+    },
+    {
+      "sha": "d5714313",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): default one chat to 15 minutes and match v4 (#273)"
+    },
+    {
+      "sha": "ef42a2d8",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): drop soothing lines only on the reply after a crisis script (#271)"
+    },
+    {
+      "sha": "465662ac",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): return a plan inside the client budget and speak after safety (#269)"
+    },
+    {
+      "sha": "496f004d",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(privacy): schedule child retention and redact outbound utterances (#262)"
+    },
+    {
+      "sha": "1bf8457f",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): hold uplink frames across a listening draw (#268)"
+    },
+    {
+      "sha": "dbd1d269",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): catch despair phrase group as crisis-self-v1 (#265)"
+    },
+    {
+      "sha": "4dac17d7",
+      "domain": "voice_fence_playback_edge",
+      "subject": "feat(agent): gate weather lookup behind domestic QWeather allowlist (#258)"
+    },
+    {
+      "sha": "aef94dbc",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): catch story-retell risk word classes (#261) (#263)"
+    },
+    {
+      "sha": "ef059dd8",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): keep mascot_anim under opus_codec on core 1 (#266)"
+    },
+    {
+      "sha": "7b842db4",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): restore offline placeholders; never play scaffold tones (#255)"
+    },
+    {
+      "sha": "e8cff95a",
+      "domain": "ci_release_ops",
+      "subject": "fix(llm): clean mid-stream backup gate and add thinking filler (#253)"
+    },
+    {
+      "sha": "fdb6bf7c",
+      "domain": "safety_crisis_followup",
+      "subject": "feat(miniprogram): v4 redesign with session-limits, stories, and About filings (#245)"
+    },
+    {
+      "sha": "2f4bdd80",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): stop post-safety fallback chat; measure ASR before slip fixes (#246)"
+    },
+    {
+      "sha": "0f596f7e",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): keep guardian pin, ASR huo slips, and device response plans (#243)"
+    },
+    {
+      "sha": "1eece26e",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(safety): echo session_epoch so device plans and fixed safety replies land (#242)"
+    },
+    {
+      "sha": "27bf17b7",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(release): align smoke with approved fixed-safety copy (#240)"
+    },
+    {
+      "sha": "5333d1a0",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(agent): omit minor archive text and refuse production PCM tap (#235)"
+    },
+    {
+      "sha": "5c87ce6e",
+      "domain": "ci_release_ops",
+      "subject": "fix(pstack): keep sync-pstack writes under .cursor/skills (#234)"
+    },
+    {
+      "sha": "03ff0f30",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): unknown safety-subscribe state on load failure (#232)"
+    },
+    {
+      "sha": "7f1e4907",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(miniprogram): real settings safety-alert subscribe toggle (#231)"
+    },
+    {
+      "sha": "be0062d5",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control): use 21:00-07:00 as night_mode quiet-hours default (#227)"
+    },
+    {
+      "sha": "01875a99",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control): map night_mode to a real quiet-hours window (#226)"
+    },
+    {
+      "sha": "b60ec3ca",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(miniprogram): narrow child-memory privacy line to our servers (#224)"
+    },
+    {
+      "sha": "cccd9848",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): inject software AEC reference and retest 三窗 (#212)"
+    },
+    {
+      "sha": "a758e7a1",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #199 from monkeyin92/codex/voice-soak-endpoint-evidence"
+    },
+    {
+      "sha": "f591b5de",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice-soak): require observed idle transition"
+    },
+    {
+      "sha": "cecea262",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice-soak): require positive stop evidence and add replay diagnostics"
+    },
+    {
+      "sha": "bef8e117",
+      "domain": "other",
+      "subject": "Merge pull request #198 from monkeyin92/fix/n8-stale-interim-evidence"
+    },
+    {
+      "sha": "a9c280a2",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "docs: real-device round after the release, the t010 mechanism, corrected interrupt numbers, fifth cleanup"
+    },
+    {
+      "sha": "3281d48c",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): interim text from before a noise edge no longer counts as the edge's words (N-8)"
+    },
+    {
+      "sha": "2f70ed2a",
+      "domain": "other",
+      "subject": "Merge pull request #197 from monkeyin92/fix/n8-textless-edge-after-first-frame"
+    },
+    {
+      "sha": "ed054bb9",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): a user turn with no words no longer cancels a reply the device has not played (N-8)"
+    },
+    {
+      "sha": "6052116b",
+      "domain": "ci_release_ops",
+      "subject": "fix(test): cast the SimpleNamespace lease to Any so mypy is satisfied"
+    },
+    {
+      "sha": "e8bbbcbb",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): the display must invalidate everything the scene composed"
+    },
+    {
+      "sha": "bba3063c",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): end the replacement generation after a flushed device output"
+    },
+    {
+      "sha": "6c6e12c1",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #187 from monkeyin92/fix/bind-source-picker-index"
+    },
+    {
+      "sha": "141ae88a",
+      "domain": "archive_projection_search",
+      "subject": "fix: bind page's 孩子档案 picker stored the row index, hiding both name fields"
+    },
+    {
+      "sha": "faf3efe3",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: onboarding finish card says 已就绪 / 已联网 instead of English badges"
+    },
+    {
+      "sha": "200c6a80",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: onboarding controller's last internal \"device claim\" message says what to do"
+    },
+    {
+      "sha": "47fd10cf",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #182 from monkeyin92/fix/n9-comma-tail-question"
+    },
+    {
+      "sha": "9e27c7e7",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): a question the ASR joined to 「帮我记住…」 with a comma no longer hides the request (N-9)"
+    },
+    {
+      "sha": "5fd32def",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): a stray sentence after 「帮我记住…」 no longer hides the request, and the robot no longer promises what it did not recognise"
+    },
+    {
+      "sha": "68efb161",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #180 from monkeyin92/fix/n15-echo-merge-classifier-timing"
+    },
+    {
+      "sha": "aa81110c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): the reply's own echo no longer swallows the next question; log where the commit time goes"
+    },
+    {
+      "sha": "ffd2f794",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #177 from monkeyin92/fix/n13-followup-endpoint"
+    },
+    {
+      "sha": "db50d959",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): closing a session waits for the response-plan request in flight"
+    },
+    {
+      "sha": "a2ea7f24",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): a question after a spoken stop or a stop at a reply's natural end is endpointed without a VAD edge (N-13)"
+    },
+    {
+      "sha": "7499b0e2",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #174 from monkeyin92/fix/edge-late-playback-receipt"
+    },
+    {
+      "sha": "f3fe8742",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media-edge): a playback receipt in flight during a spoken stop no longer closes the device WSS (N-11)"
+    },
+    {
+      "sha": "4e26aff1",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #171 from monkeyin92/fix/phantom-vad-keeps-committed-reply"
+    },
+    {
+      "sha": "cc0b61ae",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): a memory fetch that is late after the response plan is dropped, never waited for"
+    },
+    {
+      "sha": "e5072a71",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): a prepared reply waits out a text-less VAD edge instead of being dropped (N-8)"
+    },
+    {
+      "sha": "348a78bd",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #169 from monkeyin92/fix/stop-over-empty-pin"
+    },
+    {
+      "sha": "7d858652",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): a spoken stop takes the endpoint a text-less turn holds during playback"
+    },
+    {
+      "sha": "34391249",
+      "domain": "archive_projection_search",
+      "subject": "fix(persona): drop only the decision or value trait that has no counterexample"
+    },
+    {
+      "sha": "176d60f0",
+      "domain": "other",
+      "subject": "Merge pull request #166 from monkeyin92/fix/trusted-adult-line"
+    },
+    {
+      "sha": "dfc7fe71",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): the child block makes the trusted-adult sentence mandatory when a child is bullied"
+    },
+    {
+      "sha": "783a3f46",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #164 from monkeyin92/fix/stop-cancel"
+    },
+    {
+      "sha": "699249c1",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): a spoken stop cancels the replacement generation (a COMPLETE tore the device session down)"
+    },
+    {
+      "sha": "8a74492b",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): prompt polish after the third conversation round"
+    },
+    {
+      "sha": "72766740",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #162 from monkeyin92/fix/story-depth"
+    },
+    {
+      "sha": "2e4c909c",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): a spoken stop ends the replacement generation, and every way of asking for a story is a long answer"
+    },
+    {
+      "sha": "e557c044",
+      "domain": "other",
+      "subject": "Merge pull request #161 from monkeyin92/feat/audience-reply-length"
+    },
+    {
+      "sha": "8a035254",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): the device reply model gets its system prompt and this session's own turns again"
+    },
+    {
+      "sha": "570c7f3a",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #160 from monkeyin92/fix/turn-prepare-budget"
+    },
+    {
+      "sha": "aaec8dcd",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #158 from monkeyin92/fix/idle-screen-off-underflow"
+    },
+    {
+      "sha": "0a99786f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): a question after a reply is no longer silenced by the planner's epoch-blind fence or closed by a 2.5 s budget"
+    },
+    {
+      "sha": "2a47a593",
+      "domain": "other",
+      "subject": "Merge pull request #159 from monkeyin92/fix/media-output-sequence-restart"
+    },
+    {
+      "sha": "26e5449c",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): the idle screen-off timer could start one millisecond in the future"
+    },
+    {
+      "sha": "da292e9d",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): a fence that already spoke keeps its output counters, and a failed follow-on output still closes it"
+    },
+    {
+      "sha": "81789cc4",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): the PCM tap deletes its oldest files instead of filling the container /tmp"
+    },
+    {
+      "sha": "1ed50697",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): a weak wake hit must also match the configured command (build 17)"
+    },
+    {
+      "sha": "3d72ba57",
+      "domain": "archive_projection_search",
+      "subject": "Merge pull request #151 from monkeyin92/fix/device-archive-persistence"
+    },
+    {
+      "sha": "a183a207",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): rank lexical recall by content terms, not function words"
+    },
+    {
+      "sha": "49095c59",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #147 from monkeyin92/fix/disable-local-stop-keyword"
+    },
+    {
+      "sha": "2bc1ad44",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): the wake word needs 0.12, not the 0.10 floor (build 16)"
+    },
+    {
+      "sha": "993b0f3a",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): no on-device stop keyword during playback (build 15)"
+    },
+    {
+      "sha": "81d668f2",
+      "domain": "other",
+      "subject": "Merge pull request #146 from monkeyin92/fix/edge-late-progress-replaced"
+    },
+    {
+      "sha": "b43577e8",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): a late receipt for a replaced generation no longer closes the WSS"
+    },
+    {
+      "sha": "543016d3",
+      "domain": "other",
+      "subject": "Merge pull request #145 from monkeyin92/fix/edge-log-reject-reason"
+    },
+    {
+      "sha": "b8eb0acd",
+      "domain": "guardian_identity_account",
+      "subject": "fix(media-edge): a rejected device frame is logged with its type and fence"
+    },
+    {
+      "sha": "d99a7bcf",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #144 from monkeyin92/fix/wake-word-accept-0.10"
+    },
+    {
+      "sha": "1d257687",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): the wake word accepts every MultiNet hit from 0.10 (build 14)"
+    },
+    {
+      "sha": "3541f56e",
+      "domain": "other",
+      "subject": "Merge pull request #143 from monkeyin92/fix/agent-lane-full-stack-base"
+    },
+    {
+      "sha": "f929a248",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(release): the agent component lane starts from a full-stack bridge"
+    },
+    {
+      "sha": "4aa68f36",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a device hard-stop keyword no longer sends playback.flush"
+    },
+    {
+      "sha": "9257da62",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media-edge): a keyword hard stop closes the playback window like button.stop"
+    },
+    {
+      "sha": "c2e555ca",
+      "domain": "archive_projection_search",
+      "subject": "fix(agent): archive adult device turns under the signed memory grant"
+    },
+    {
+      "sha": "2377fbf0",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #140 from monkeyin92/fix/media-assistant-history"
+    },
+    {
+      "sha": "38978e52",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): a fully played reply without TTS subtitle timing becomes heard history"
+    },
+    {
+      "sha": "0c75daed",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #139 from monkeyin92/fix/close-echo-window-main"
+    },
+    {
+      "sha": "9dc0110f",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a farewell from the reply's playback window never closes the device session"
+    },
+    {
+      "sha": "30e3c409",
+      "domain": "other",
+      "subject": "Merge pull request #134 from monkeyin92/fix/farewell-own-interval"
+    },
+    {
+      "sha": "85aea6c2",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a farewell during device playback commits on its own interval"
+    },
+    {
+      "sha": "c0933f9b",
+      "domain": "voice_fence_playback_edge",
+      "subject": "Merge pull request #133 from monkeyin92/fix/flush-session-epoch"
+    },
+    {
+      "sha": "fa3b5c18",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): a later ASR task reusing a sentence id no longer erases a pending final"
+    },
+    {
+      "sha": "2eb8461e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): playback-window turn-taking on a device with playback VAD suppressed"
+    },
+    {
+      "sha": "6b14cf6d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media-edge): playback.flush carries the Core effect's session_epoch"
+    },
+    {
+      "sha": "5251759c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #130 from monkeyin92/fix/voice-stop-continues-listening"
+    },
+    {
+      "sha": "985d0e52",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a spoken stop keeps the device connection; reconnects drop old-epoch sample positions"
+    },
+    {
+      "sha": "bc1aee1c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #129 from monkeyin92/fix/stop-word-commits-during-playback"
+    },
+    {
+      "sha": "3c2ee0ac",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a spoken stop word stops the device reply during playback"
+    },
+    {
+      "sha": "6131a41d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "Merge pull request #127 from monkeyin92/fix/stop-word-beats-semantic-close"
+    },
+    {
+      "sha": "c48b13c6",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): a bare stop word stops the reply instead of ending the conversation; SenseVoice rescue caps at 12 s"
+    },
+    {
+      "sha": "3afe49d0",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): schema step no longer dies when psql prints only NOTICEs (#115)"
+    },
+    {
+      "sha": "61f63c37",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(evolution): let the evolution role erase lifecycle events on account deletion (#100)"
+    },
+    {
+      "sha": "54d0c56c",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): let the maintenance scope mark corpus samples deleted (#104)"
+    },
+    {
+      "sha": "7bef6238",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(governance): make PostgreSQL guardian rows portable in account exports (#103)"
+    },
+    {
+      "sha": "6fd41767",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(governance): decode JSONB columns in PostgreSQL account exports (#102)"
+    },
+    {
+      "sha": "694a99ec",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): read a bound subject from Identity as the evidence account (#101)"
+    },
+    {
+      "sha": "05670cf1",
+      "domain": "guardian_identity_account",
+      "subject": "fix(identity): a binding owner reads the roster of its superseded versions (#99)"
+    },
+    {
+      "sha": "2267297c",
+      "domain": "other",
+      "subject": "Merge pull request #96 from monkeyin92/fix/self-model-jsonb-lists"
+    },
+    {
+      "sha": "92cbb8b8",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): decode tutor counts once to stay within the module budget"
+    },
+    {
+      "sha": "bd725904",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #97 from monkeyin92/fix/elder-binding-relationship-first"
+    },
+    {
+      "sha": "8d378217",
+      "domain": "guardian_identity_account",
+      "subject": "fix(binding): create the delegate relationship before verifying the parent's age"
+    },
+    {
+      "sha": "fe355556",
+      "domain": "other",
+      "subject": "fix(self-model): decode JSONB lists instead of iterating their JSON text"
+    },
+    {
+      "sha": "b37707e9",
+      "domain": "other",
+      "subject": "Merge pull request #89 from monkeyin92/fix/batch1-correctness"
+    },
+    {
+      "sha": "676a2955",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: batch-1 correctness fixes across edge, guardian store, onboarding port and mini program"
+    },
+    {
+      "sha": "ac05da06",
+      "domain": "other",
+      "subject": "Merge pull request #86 from monkeyin92/claude/hopeful-gauss-bb8388"
+    },
+    {
+      "sha": "5e358ec4",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #87 from monkeyin92/fix/device-ws-writer-teardown"
+    },
+    {
+      "sha": "aaa8a6d0",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(media-edge): close device socket on writer failure; serialize CloseSend; route sessions only after accept"
+    },
+    {
+      "sha": "2ac0c726",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): open tabBar pages with switchTab everywhere"
+    },
+    {
+      "sha": "ef05a380",
+      "domain": "voice_turn_commit_asr",
+      "subject": "Merge pull request #83 from monkeyin92/fix/reopened-turn-evidence-window"
+    },
+    {
+      "sha": "788a92cf",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): background sound cannot hold an answered question open"
+    },
+    {
+      "sha": "14e09cd6",
+      "domain": "safety_crisis_followup",
+      "subject": "Merge pull request #80 from monkeyin92/fix/followup-endpoint-tail-deadline"
+    },
+    {
+      "sha": "a872cac7",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(voice): a follow-up question no longer times out mid-sentence; hide the idle clock"
+    },
+    {
+      "sha": "f8bfd257",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #77 from monkeyin92/fix/session-device-trust-follows-onboarding"
+    },
+    {
+      "sha": "49205d0c",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #76 from monkeyin92/fix/onboarding-activation-and-device-page"
+    },
+    {
+      "sha": "2f56b49a",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(session): device trust follows the onboarding binding authority"
+    },
+    {
+      "sha": "1894c22f",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: onboarding stuck on 连接中, companion mismatch, and device/companion page UX"
+    },
+    {
+      "sha": "052c69b4",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(smoke): judge FunASR on every final of the utterance, not only the last (#75)"
+    },
+    {
+      "sha": "87f35608",
+      "domain": "guardian_identity_account",
+      "subject": "Merge pull request #72 from monkeyin92/fix/identity-attested-guardian-emergency"
+    },
+    {
+      "sha": "ad42fe17",
+      "domain": "guardian_identity_account",
+      "subject": "fix(identity): call both guardianship checks with explicit arguments for mypy"
+    },
+    {
+      "sha": "04baaee3",
+      "domain": "guardian_identity_account",
+      "subject": "fix(identity): the owner's attested guardianship covers the emergency role"
+    },
+    {
+      "sha": "99b3f8d9",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): conflict prompts say what actually helps"
+    },
+    {
+      "sha": "d6eec9ce",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #68 from monkeyin92/fix/onboarding-rescan-resume"
+    },
+    {
+      "sha": "82fcdce3",
+      "domain": "firmware_vad_aec",
+      "subject": "Merge pull request #67 from monkeyin92/fix/onboarding-ux-child-binding"
+    },
+    {
+      "sha": "e0d711cd",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): rescanning an online robot's QR resumes the session"
+    },
+    {
+      "sha": "e14875c5",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: onboarding UX — login first, persona cards, tap-to-refresh QR, child binding"
+    },
+    {
+      "sha": "9fd704a4",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): each online proof attempt waits for a route (build 7)"
+    },
+    {
+      "sha": "944837a8",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): keep the proof counter ahead of the server (build 6)"
+    },
+    {
+      "sha": "2db9b1ec",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: the unbound board runs out of RAM for the online proof; show Wi-Fi progress"
+    },
+    {
+      "sha": "672b0520",
+      "domain": "guardian_identity_account",
+      "subject": "fix(miniprogram): accept every form a scanner returns for the bind link"
+    },
+    {
+      "sha": "3d53cbda",
+      "domain": "guardian_identity_account",
+      "subject": "fix(device-fleet): unbinding also releases the fleet binding"
+    },
+    {
+      "sha": "50302559",
+      "domain": "miniprogram_ui",
+      "subject": "Merge pull request #60 from monkeyin92/fix/miniprogram-inline-svg-icons"
+    },
+    {
+      "sha": "e3c9bbaa",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): replace the reprovision step's inline svg check merged from main"
+    },
+    {
+      "sha": "0448be46",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): draw check and chevron icons with CSS instead of inline svg"
+    },
+    {
+      "sha": "3003f033",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): survive fuel-gauge timeouts during OTA; publish over sudo; build 3"
+    },
+    {
+      "sha": "018848e8",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(control-api): keep firmware release wiring out of budgeted modules"
+    },
+    {
+      "sha": "92657c30",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(device-onboarding): reserve the proof counter first; title the reprovision page"
+    },
+    {
+      "sha": "68fe4ae1",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): offer the binding QR in Wi-Fi setup and after a server release"
+    },
+    {
+      "sha": "5a0e6293",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(p0-04): crisis alerts reach attested guardians and elders' delegates (D7)"
+    },
+    {
+      "sha": "b887cbd4",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): deliver session.error before close; lock opus codecs (P2-04)"
+    },
+    {
+      "sha": "995254ad",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(deletion): close the subject deletion gaps found by a coverage review (P2-03)"
+    },
+    {
+      "sha": "9bfab150",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(prompts): one transparent identity rule; drop a duplicated persona rule (P2-07)"
+    },
+    {
+      "sha": "cf18defd",
+      "domain": "archive_projection_search",
+      "subject": "fix(persona): keep account-holder readers on the account holder's persona"
+    },
+    {
+      "sha": "e93465a3",
+      "domain": "archive_projection_search",
+      "subject": "fix(persona): response-plan persona follows the confirmed subject (P1-03)"
+    },
+    {
+      "sha": "4cc80cda",
+      "domain": "ci_release_ops",
+      "subject": "Merge pull request #44 from monkeyin92/fix/release-ops-script"
+    },
+    {
+      "sha": "30d04199",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): bring release-ops.sh into the repo and fix its two defects"
+    },
+    {
+      "sha": "2c2ceac1",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): open action-time entries from a confirmed profile"
+    },
+    {
+      "sha": "05566b1d",
+      "domain": "other",
+      "subject": "fix(session-runtime): confirm another person's sole subject only under an active relationship"
+    },
+    {
+      "sha": "7c7f56d7",
+      "domain": "other",
+      "subject": "fix(session-runtime): renew an expired control Runtime Profile in place"
+    },
+    {
+      "sha": "2cf7902e",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control-api): pass the requesting account to binding lookups"
+    },
+    {
+      "sha": "f235c212",
+      "domain": "miniprogram_ui",
+      "subject": "fix(miniprogram): accept runtime-profile-v2 and ungate the owner's own recap"
+    },
+    {
+      "sha": "9ccaa14c",
+      "domain": "other",
+      "subject": "Merge pull request #31 from monkeyin92/claude/adoring-maxwell-68f749"
+    },
+    {
+      "sha": "15073046",
+      "domain": "other",
+      "subject": "Merge pull request #30 from monkeyin92/claude/zealous-raman-e1f8cd"
+    },
+    {
+      "sha": "58a4b1fa",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): key tutor study progress per subject, not per owner account"
+    },
+    {
+      "sha": "f5a74eaf",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory_scope): treat empty app.memory.* settings as unset in RLS"
+    },
+    {
+      "sha": "8f8464c6",
+      "domain": "archive_projection_search",
+      "subject": "fix(tutor): archive tutor practice with the practising subject"
+    },
+    {
+      "sha": "ad829428",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(guardian): compare the deletion confirmation as UTF-8 bytes"
+    },
+    {
+      "sha": "ab9e705b",
+      "domain": "safety_crisis_followup",
+      "subject": "feat(control-api): push guardian crisis alerts via subscribe messages"
+    },
+    {
+      "sha": "466dfb7e",
+      "domain": "archive_projection_search",
+      "subject": "fix(persona): return an empty capsule for an unconfirmed subject"
+    },
+    {
+      "sha": "9ae687d9",
+      "domain": "archive_projection_search",
+      "subject": "fix(persona): return an empty capsule for an unconfirmed subject"
+    },
+    {
+      "sha": "3ad764c8",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(asr): keep fun-asr-realtime as the default model"
+    },
+    {
+      "sha": "d6bd536b",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(tts): keep Qwen-Audio word timestamps inside trailing silence"
+    },
+    {
+      "sha": "48e34bca",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): cap how long evidence-less VAD may hold a ready reply"
+    },
+    {
+      "sha": "c979f4ee",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): require speech energy before a rescue farewell ends the session"
+    },
+    {
+      "sha": "b0b6d4d6",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): tighten minor extraction and evaluation diagnostics"
+    },
+    {
+      "sha": "4fc9be92",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): read companion memory by the active subject"
+    },
+    {
+      "sha": "d1f05cf9",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ops): export the live release commit in the readiness refresh"
+    },
+    {
+      "sha": "d140eed8",
+      "domain": "other",
+      "subject": "fix: wire demo03 home summary state"
+    },
+    {
+      "sha": "2a33a50e",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): delta 构建去掉 COPY --chmod（镜像源限流下退回 legacy builder 可用）"
+    },
+    {
+      "sha": "354e58bb",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): overlay Dockerfile 去掉 COPY --chmod（服务器 legacy builder 不支持且三重冗余）"
+    },
+    {
+      "sha": "b41ff7ae",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): 播放后追问提前 endpoint（P0-03 方向一），根治跨界拒绝吞问与 ~20s 等待"
+    },
+    {
+      "sha": "44711f66",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): 自述兜底网+实体别名词项桥，固定集 configured 7 连跑 1.0；修 auto-audio 自检时区依赖"
+    },
+    {
+      "sha": "b19c07b8",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): 确定性情绪补录兜底 mood-reason 3/6 缺口（装配仅包 Qwen 分支）；TODOLIST 记融资冲刺计划与 DEMO-02 进展"
+    },
+    {
+      "sha": "d0d00a84",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): 数值 value 读作文本（标识符仍严格）+ prompt 保留原话语言与情绪持久性契约；HANDOFF 合并重写并记 3/6 情绪正例缺口"
+    },
+    {
+      "sha": "67d84345",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(archive): 提取边界接受数字文本并让 prompt 保留原话语言/情绪记忆；DEMO-02 固定集生产装配三连跑 1.000（未部署）"
+    },
+    {
+      "sha": "b2f2c907",
+      "domain": "other",
+      "subject": "fix(tools): follow_up_grid 改为 finally 单点写入（任何退出路径都记录覆盖），并断言未播格不计覆盖"
+    },
+    {
+      "sha": "7671c210",
+      "domain": "other",
+      "subject": "fix(tools): 续问格改为闭区间 [计划,计划+0.5s] 并按 early/late/not_played 分流；续问仅在 already_listening 时播放，否则记 follow_up_requires_continuation"
+    },
+    {
+      "sha": "6e853ef7",
+      "domain": "guardian_identity_account",
+      "subject": "fix(guardian): 账户删除/计数/导出入 tutor_practice_evidence 与 tutor_commit_outbox"
+    },
+    {
+      "sha": "284c9070",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): 会话终态关闭时清播放窗口（P0-03 F2 收口）"
+    },
+    {
+      "sha": "11c0ef42",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media-edge): 取消不再清播放窗口，撤销只认设备 button.stop（P0-03 F2 修正）"
+    },
+    {
+      "sha": "a4b2823d",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): 播放窗口与 fence 绑定，权威结束事件撤销（P0-03 F2 病因）"
+    },
+    {
+      "sha": "22aefbff",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(config,media-edge): owner-silence 配置入口统一 30s 并解阻 media-edge lint"
+    },
+    {
+      "sha": "498fcfda",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media-edge): 禁止源的 barge 降级为忽略，不再终止会话（P0-03 F2）"
+    },
+    {
+      "sha": "b6de783e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): 接受的主人话轮重新给足 owner-silence 窗口（P0-03 F1）"
+    },
+    {
+      "sha": "c817ce93",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): close() 终结化并二次排空后台任务（P2-04）"
+    },
+    {
+      "sha": "b79307f8",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): canonical_key 是 episode 身份，跨 domain 也合并（P1-06）"
+    },
+    {
+      "sha": "6f9bcc47",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control_api): 人格分配写入在下一次 profile 读取生效"
+    },
+    {
+      "sha": "923d5415",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(wake): scope numerator and report wall to exposure start"
+    },
+    {
+      "sha": "ae59b59f",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(tts,wake,review): true re-entry regression, cancel-first degrade, gate-split exposure, traceable history"
+    },
+    {
+      "sha": "b15e5244",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(runtime,tts,wake,review): read snapshot isolation, timestamp degrade, fallback gate, exposure timeline, session history exit"
+    },
+    {
+      "sha": "350d62dc",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(identity): append binding members with exact permissions, family space, CAS"
+    },
+    {
+      "sha": "092dcf44",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(read-path): single-snapshot fence, agent-side stale caches, P1-03 member entry, wake-tool gates"
+    },
+    {
+      "sha": "f67a134e",
+      "domain": "ci_release_ops",
+      "subject": "fix(session-runtime): close the Agent-facing read path on a legal manager change"
+    },
+    {
+      "sha": "a8ce4e1a",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(guardian): close person-consent lifecycle under real postgres"
+    },
+    {
+      "sha": "77fc86a6",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(guardian): add person-level consent grant/revoke closure for accountless children"
+    },
+    {
+      "sha": "e1878ce8",
+      "domain": "guardian_identity_account",
+      "subject": "fix(identity): bind-scope guardian declarations to their device binding"
+    },
+    {
+      "sha": "e8571d3d",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): correct probe repo root and pin coverage propagation"
+    },
+    {
+      "sha": "3e0b7389",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): define the batch TTS retry rule and keep the voice on post-audio retries"
+    },
+    {
+      "sha": "6ab16b91",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): recall avoidance paraphrases and nicknames"
+    },
+    {
+      "sha": "7c0ef487",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): unify generation budgets, silence semantics and partial-audio terminal state"
+    },
+    {
+      "sha": "e5f9d50f",
+      "domain": "guardian_identity_account",
+      "subject": "fix(control-api): record guardian declarations honestly and scope subject data"
+    },
+    {
+      "sha": "1cf8deca",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): isolate abandoned ASR candidates and bound weather lookups"
+    },
+    {
+      "sha": "d1ad38fe",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix: preserve playback metering and finalize captures reliably"
+    },
+    {
+      "sha": "d7214554",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(agent): bound weather follow-up lifecycle and session capture"
+    },
+    {
+      "sha": "fa54d7de",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): rebuild patch 0025 against the real overlay baseline and build it"
+    },
+    {
+      "sha": "11643528",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): never readopt a mostly committed straddling rescue final"
+    },
+    {
+      "sha": "7722928f",
+      "domain": "ci_release_ops",
+      "subject": "fix(backup): drop pg_basebackup --dbname and record the first verified restore point"
+    },
+    {
+      "sha": "98ac2bb1",
+      "domain": "guardian_identity_account",
+      "subject": "fix(readiness): take the stack release tag from the running stack"
+    },
+    {
+      "sha": "bdf2047a",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): suppress playback-echo VAD without voice barge-in"
+    },
+    {
+      "sha": "76ba6ad3",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): keep VoCat capture active during playback"
+    },
+    {
+      "sha": "6ca25f71",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): retain queued answers across empty input tails"
+    },
+    {
+      "sha": "1b76025c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): resume queued output after interrupted dispatch"
+    },
+    {
+      "sha": "2fe9698c",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): install dev gates in component deploy"
+    },
+    {
+      "sha": "6edb18ee",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): cancel stale live lookup on turn switch"
+    },
+    {
+      "sha": "0d8192f2",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): preserve tenth remote build argument"
+    },
+    {
+      "sha": "825588d0",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): pass base provenance to remote build"
+    },
+    {
+      "sha": "3303f596",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): harden agent rollback provenance"
+    },
+    {
+      "sha": "014c5425",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): prioritize farewell over live lookup recovery"
+    },
+    {
+      "sha": "af6e83d1",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): keep component rollback on one image tag"
+    },
+    {
+      "sha": "45802c84",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): commit device farewell partial immediately"
+    },
+    {
+      "sha": "687bc88d",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): close real-device media loop races"
+    },
+    {
+      "sha": "1dcdbb8e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): replace slow-lookup double cue with one longer filler"
+    },
+    {
+      "sha": "34d9b32f",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): keep the lookup answer after the second cue bumps the generation"
+    },
+    {
+      "sha": "ee0c5756",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): keep the duplicate-turn gate closed while a delegated answer is undelivered"
+    },
+    {
+      "sha": "dadaaaf3",
+      "domain": "archive_projection_search",
+      "subject": "fix(archive): rewrite paraphrase and comfort recall queries"
+    },
+    {
+      "sha": "2492175b",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): cover a slow live lookup with a second cue"
+    },
+    {
+      "sha": "0511010d",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): skip a duplicate media turn while its reply is in flight"
+    },
+    {
+      "sha": "746bfd67",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): decide the live-lookup cue on a short burst window"
+    },
+    {
+      "sha": "df415964",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): emit one live-lookup filler per lookup burst"
+    },
+    {
+      "sha": "b83e9b75",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): dedupe live-lookup filler and narrow the shadow-guest barge-in gate"
+    },
+    {
+      "sha": "a43668c4",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): close playback farewell without waiting for silence timeout"
+    },
+    {
+      "sha": "46cf848b",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): emit playback vad.start and wait on empty barge-in"
+    },
+    {
+      "sha": "a4f89601",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): confirm short body pats and survive CST816S LCD reset."
+    },
+    {
+      "sha": "c47efa6c",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): treat only a short IMU pulse as a body pat."
+    },
+    {
+      "sha": "68ddba10",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): keep device wake greeting through wake-tail connect VAD."
+    },
+    {
+      "sha": "fd7712d7",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): keep device wake greeting through empty connect VAD"
+    },
+    {
+      "sha": "81701178",
+      "domain": "guardian_identity_account",
+      "subject": "fix(agent): ignore hello audio_mode in media event identity."
+    },
+    {
+      "sha": "fb0311d0",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): treat output generation timeout as a stall watchdog"
+    },
+    {
+      "sha": "b6dd6b7f",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware,control_api): default volume 30% and fix ESP-VoCat assets partition mapping"
+    },
+    {
+      "sha": "84dd1320",
+      "domain": "archive_projection_search",
+      "subject": "fix(media-edge): make session close projection idempotent"
+    },
+    {
+      "sha": "7f135271",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): drop stale floor fences safely"
+    },
+    {
+      "sha": "aff2f7cc",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): close idle profiled sessions monotonically"
+    },
+    {
+      "sha": "d93c1f86",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): close idle profiled sessions monotonically"
+    },
+    {
+      "sha": "6c718558",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): drop stale floor epochs without closing session"
+    },
+    {
+      "sha": "577f3570",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(release): ship voice bridge launcher with agent"
+    },
+    {
+      "sha": "850f99cc",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(release): ship voice bridge launcher with agent"
+    },
+    {
+      "sha": "3feae37e",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): preserve ASR endpoint fallback after short final"
+    },
+    {
+      "sha": "4c82eabb",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): preserve ASR endpoint fallback after short final"
+    },
+    {
+      "sha": "e0eb341f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): retry expired TTS connection before audio"
+    },
+    {
+      "sha": "8a7b1239",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): retry expired TTS connection before audio"
+    },
+    {
+      "sha": "2e7fd53a",
+      "domain": "archive_projection_search",
+      "subject": "fix(agent): harden turn-phase shadow projection"
+    },
+    {
+      "sha": "9fe7ee6e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): advance failed playback cancellation fence"
+    },
+    {
+      "sha": "fadda434",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): keep playback cancellation fences aligned"
+    },
+    {
+      "sha": "9ffc2c52",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(firmware): reject simplex playback wake-word echo"
+    },
+    {
+      "sha": "dc00ae18",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): restore normal-distance mic sensitivity"
+    },
+    {
+      "sha": "9a71e446",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): keep denoiser runtime stats contract complete"
+    },
+    {
+      "sha": "d536de54",
+      "domain": "guardian_identity_account",
+      "subject": "fix(release): preserve production stack authority"
+    },
+    {
+      "sha": "1c3541e9",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): recover pruned agent rollback source"
+    },
+    {
+      "sha": "a577e5e1",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): reconcile split compose provenance"
+    },
+    {
+      "sha": "d35f815a",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): restore boot media path and install DTLN"
+    },
+    {
+      "sha": "c1e1fd76",
+      "domain": "other",
+      "subject": "fix: improve voice interaction reliability and control"
+    },
+    {
+      "sha": "1193da9f",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix: integrate VAD events with ListeningStateManager"
+    },
+    {
+      "sha": "da08f5b7",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media): carry session epoch through device playback fences"
+    },
+    {
+      "sha": "d2898c14",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(media): preserve ASR task fence across reconnects"
+    },
+    {
+      "sha": "da89ff1f",
+      "domain": "guardian_identity_account",
+      "subject": "fix(media): expose device websocket close causes"
+    },
+    {
+      "sha": "711eb0cb",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media): preserve exact playback terminals"
+    },
+    {
+      "sha": "714196f3",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(voice): pace PCM at generation owner"
+    },
+    {
+      "sha": "b78602de",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): pace device downlink and admit ASR tail"
+    },
+    {
+      "sha": "c42e66f8",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(media): recheck ASR after finalize watermark"
+    },
+    {
+      "sha": "3252c35b",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): order playback and accept bounded ASR tail skew"
+    },
+    {
+      "sha": "eaee0bcf",
+      "domain": "guardian_identity_account",
+      "subject": "fix(release): preserve Agent runtime authority tag"
+    },
+    {
+      "sha": "b0ff6205",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): make component rollback single-shot"
+    },
+    {
+      "sha": "03ab2101",
+      "domain": "ci_release_ops",
+      "subject": "fix(release): recover verified Compose source for cutover"
+    },
+    {
+      "sha": "c1dcd8a7",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): preserve fence-safe realtime fallback"
+    },
+    {
+      "sha": "fad4f177",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix: guarantee realtime fallback message emission even with fence mismatch"
+    },
+    {
+      "sha": "2fdc1e72",
+      "domain": "guardian_identity_account",
+      "subject": "fix(media): carry session_epoch on downlink PCM fence to match authoritative gate"
+    },
+    {
+      "sha": "ee048105",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(firmware): halve ES8388 mic input gain (24dB->12dB) to close uplink noise floor"
+    },
+    {
+      "sha": "c7057727",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(media): stop silent ingress audio loss when ASR provider stalls"
+    },
+    {
+      "sha": "3a3fcdc9",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): close output fence and FunASR task boundaries"
+    },
+    {
+      "sha": "fb45fad5",
+      "domain": "guardian_identity_account",
+      "subject": "fix(runtime): fence unknown subjects across device reconnect"
+    },
+    {
+      "sha": "91f17906",
+      "domain": "guardian_identity_account",
+      "subject": "fix(voice): close delegated output and authority fences"
+    },
+    {
+      "sha": "83af8131",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): probe voice core bridge liveness"
+    },
+    {
+      "sha": "c96d7c73",
+      "domain": "other",
+      "subject": "fix(build): make media edge Go proxy configurable"
+    },
+    {
+      "sha": "9be3d18e",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(esp32): bound device VAD speech epochs"
+    },
+    {
+      "sha": "3b2b1fdc",
+      "domain": "other",
+      "subject": "fix: allow anonymous unknown-safe voice replies"
+    },
+    {
+      "sha": "fef36f30",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix: accept futures in epoch drain"
+    },
+    {
+      "sha": "88c4735b",
+      "domain": "guardian_identity_account",
+      "subject": "fix: project device VAD into speech epochs"
+    },
+    {
+      "sha": "a747065e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix: fence fixed speech playback state"
+    },
+    {
+      "sha": "310f2bfe",
+      "domain": "guardian_identity_account",
+      "subject": "fix: consume non-device Agent UI events"
+    },
+    {
+      "sha": "d198d235",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: complete ESP32 production media path"
+    },
+    {
+      "sha": "8eeb2992",
+      "domain": "guardian_identity_account",
+      "subject": "fix: allow signed unknown-safe device conversations"
+    },
+    {
+      "sha": "7a5f0c70",
+      "domain": "firmware_vad_aec",
+      "subject": "fix: unblock ESP32 production media session"
+    },
+    {
+      "sha": "2293b680",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(esp32): send explicit media challenge body"
+    },
+    {
+      "sha": "6cd8b8e1",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix: 收紧设备认领过期状态的 RLS 写上下文"
+    },
+    {
+      "sha": "5893f0a3",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix: 修复生产设备绑定的身份 RLS 上下文"
+    },
+    {
+      "sha": "9812fac1",
+      "domain": "miniprogram_ui",
+      "subject": "fix(发布): 修复进化门禁并恢复小程序上传链"
+    },
+    {
+      "sha": "79cd4791",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): 修复天气日期与长对话打断识别"
+    },
+    {
+      "sha": "69172925",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(voice): 修复实时回复打断与回顾同步"
+    },
+    {
+      "sha": "9dd25d95",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(release): 修复记忆投影重建入口"
+    },
+    {
+      "sha": "0db0bc4d",
+      "domain": "memory_scope_policy_consent",
+      "subject": "fix(memory): harden promotion and projection rebuild"
+    },
+    {
+      "sha": "9d3389fe",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media-edge): preserve close opener synchronization"
+    },
+    {
+      "sha": "7b794c9e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(voice): calibrate Doubao subtitle alignment gate"
+    },
+    {
+      "sha": "8f257e89",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(release): gate coturn on StreamCore rollout"
+    },
+    {
+      "sha": "b7bb5842",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): run proto breaking check from repository root"
+    },
+    {
+      "sha": "6ee63503",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(media): unify ASR reconnect revisions and watermark decisions"
+    },
+    {
+      "sha": "b8c98d9b",
+      "domain": "safety_crisis_followup",
+      "subject": "fix(media): resolve review.md follow-up findings"
+    },
+    {
+      "sha": "adcd9275",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): close final review findings"
+    },
+    {
+      "sha": "3d05407a",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): close remaining review findings"
+    },
+    {
+      "sha": "a300db85",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): resolve second review pass findings"
+    },
+    {
+      "sha": "c3b6c19b",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): finalize review remediation"
+    },
+    {
+      "sha": "d6fec104",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(media): close review findings across runtime"
+    },
+    {
+      "sha": "43bd6152",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(provider): allow DeepSeek interrupt semantic latency"
+    },
+    {
+      "sha": "679916fc",
+      "domain": "other",
+      "subject": "fix(实时): 强制联网查询"
+    },
+    {
+      "sha": "e6138004",
+      "domain": "other",
+      "subject": "fix(实时): 补齐联网查询完成态"
+    },
+    {
+      "sha": "863f2da9",
+      "domain": "other",
+      "subject": "fix(H5): 约束当前发言卡片滚动"
+    },
+    {
+      "sha": "7128e05f",
+      "domain": "other",
+      "subject": "fix(对话): 只展示当前发言并恢复退出按钮"
+    },
+    {
+      "sha": "c719bd66",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(语音): 修复跨话轮延迟并增强打断诊断"
+    },
+    {
+      "sha": "ae6f2bbc",
+      "domain": "other",
+      "subject": "fix(文字对话): 允许无音色来源绑定"
+    },
+    {
+      "sha": "1a1c79e4",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 等待文字流转发完成"
+    },
+    {
+      "sha": "0fca7584",
+      "domain": "other",
+      "subject": "fix(陪伴): 校准实时信息与伙伴个性"
+    },
+    {
+      "sha": "c9cf96e3",
+      "domain": "other",
+      "subject": "fix(发布): 对齐豆包时间戳验收门禁"
+    },
+    {
+      "sha": "f6a9580f",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): 修正服务容器变量作用域"
+    },
+    {
+      "sha": "62dd931a",
+      "domain": "archive_projection_search",
+      "subject": "fix(ci): 启用 pgvector 合同测试"
+    },
+    {
+      "sha": "569e2251",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 确认握手后等待网关就绪"
+    },
+    {
+      "sha": "33a741b3",
+      "domain": "other",
+      "subject": "fix(网关): 输出握手验收日志"
+    },
+    {
+      "sha": "57eefdc5",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 收敛真机 WSS 握手时序"
+    },
+    {
+      "sha": "42ad362e",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 修复 WSS 首包握手"
+    },
+    {
+      "sha": "a4736fd7",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 连接被拒绝时受控重连"
+    },
+    {
+      "sha": "51348303",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 幂等打断确认并补齐播放诊断"
+    },
+    {
+      "sha": "8ef285ab",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 收紧媒体契约与中断恢复"
+    },
+    {
+      "sha": "db07f8a1",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 语义复核歧义打断"
+    },
+    {
+      "sha": "8176c91d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 阻止打断后重复回答并收紧话轮延迟"
+    },
+    {
+      "sha": "7edd7515",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 阻止等下同义回声自停"
+    },
+    {
+      "sha": "a0308a4c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 识别等下语音打断"
+    },
+    {
+      "sha": "65d44985",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 保留迟到转写声学锚点"
+    },
+    {
+      "sha": "c8551d12",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 修复无VAD语音打断"
+    },
+    {
+      "sha": "0472d869",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 解除首轮语音打断保护"
+    },
+    {
+      "sha": "52926497",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 稳定双工播放与语音打断"
+    },
+    {
+      "sha": "21361786",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 撤回误触静音策略"
+    },
+    {
+      "sha": "21cd355d",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 降低回声并修正PCM播放时序"
+    },
+    {
+      "sha": "48a8a7f7",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 展示语音连接底层错误"
+    },
+    {
+      "sha": "cfbf200e",
+      "domain": "miniprogram_ui",
+      "subject": "fix(网关): 拆分小程序媒体 WSS 限流"
+    },
+    {
+      "sha": "f7088f4e",
+      "domain": "other",
+      "subject": "fix(发布): 延后当前版本就绪检查"
+    },
+    {
+      "sha": "5be06468",
+      "domain": "other",
+      "subject": "fix(发布): 等待当前 Agent 心跳就绪"
+    },
+    {
+      "sha": "ee51ebaf",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(语音): 提前确认明确打断指令"
+    },
+    {
+      "sha": "55a5139b",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 不依赖音频发送成功回调"
+    },
+    {
+      "sha": "b2346241",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 修复真机麦克风上行失效"
+    },
+    {
+      "sha": "10ce8e92",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(语音): 消除播放期打断阈值竞态"
+    },
+    {
+      "sha": "ebe289b8",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 修复播放期打断与展示状态"
+    },
+    {
+      "sha": "b36a189c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(小程序): 修复真机伙伴与播放期回声"
+    },
+    {
+      "sha": "2e2b7643",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序网关): 标记上行麦克风轨道"
+    },
+    {
+      "sha": "0a1ef6ec",
+      "domain": "miniprogram_ui",
+      "subject": "fix(小程序): 保留动态伙伴资源并准备网关发布"
+    },
+    {
+      "sha": "8412e74c",
+      "domain": "other",
+      "subject": "fix: 修复实时语音漏识别与双音播放"
+    },
+    {
+      "sha": "b58d6a2e",
+      "domain": "other",
+      "subject": "fix: 修复陪伴语音静默与声纹事件冲突"
+    },
+    {
+      "sha": "f3540874",
+      "domain": "other",
+      "subject": "fix: 补齐 Agent 生产镜像运行时依赖"
+    },
+    {
+      "sha": "826fcff8",
+      "domain": "other",
+      "subject": "fix: require reviewed self model for cognitive data"
+    },
+    {
+      "sha": "d377e82a",
+      "domain": "firmware_vad_aec",
+      "subject": "fix(omni): serialize response.create and restore wait yield-ack"
+    },
+    {
+      "sha": "9fe60460",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): dual-window speaker gate against tablet/TV bleed-in"
+    },
+    {
+      "sha": "587c1bef",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): soft-accept owner turns near speaker threshold"
+    },
+    {
+      "sha": "584a1e05",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): play interrupt ack via room PCM track; fail-open speech epoch"
+    },
+    {
+      "sha": "877297e5",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): remove second-track cues and self-hosted adaptive cloud call"
+    },
+    {
+      "sha": "6ea33072",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): play interrupt yield via pre-rendered PCM, not session.say"
+    },
+    {
+      "sha": "0f2298c5",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): restore listening after 停一下 so next turn is not blackholed"
+    },
+    {
+      "sha": "651b976c",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): do not LLM-answer pure interrupt commands like 等等"
+    },
+    {
+      "sha": "1860032f",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): semantic interrupt acks — 嗯你说 vs 好的"
+    },
+    {
+      "sha": "0bfff081",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): treat「停一下」as real yield, not false-continue"
+    },
+    {
+      "sha": "d0c7bcc7",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): recover mid-reply when noise stops audio but speaker rejects"
+    },
+    {
+      "sha": "98c9140e",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): allow longer voice replies and reduce mid-speech cuts"
+    },
+    {
+      "sha": "1a157068",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): unstick voiceprint enroll so chat works after user speaks"
+    },
+    {
+      "sha": "8828b6ee",
+      "domain": "voice_turn_commit_asr",
+      "subject": "fix(agent): block enroll speech as chat turns and stabilize loudness"
+    },
+    {
+      "sha": "21699655",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): stop dual-track enroll blip and stabilize CosyVoice timbre"
+    },
+    {
+      "sha": "4c3ab408",
+      "domain": "voice_fence_playback_edge",
+      "subject": "fix(agent): use fixed single-stream say for voiceprint prompt"
+    },
+    {
+      "sha": "c2184a5e",
+      "domain": "voice_bargein_stop_echo",
+      "subject": "fix(agent): recover cascade turns stuck in interruption_pending"
+    },
+    {
+      "sha": "bad99669",
+      "domain": "guardian_identity_account",
+      "subject": "fix(ci): repair root pnpm-workspace for setup-node cache"
+    },
+    {
+      "sha": "d4485ac1",
+      "domain": "ci_release_ops",
+      "subject": "fix(ci): unblock web pnpm setup and h5 npm cache path"
+    }
+  ]
+}

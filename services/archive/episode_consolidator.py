@@ -66,9 +66,24 @@ class EpisodeConsolidator:
         candidate: EpisodeCandidate,
         existing: tuple[ExistingEpisode, ...],
     ) -> ExistingEpisode | None:
+        if not existing:
+            return None
+        candidate_fallback = candidate.fallback_key
+        candidate_canonical = _canonical_value(candidate_fallback)
+        candidate_session = _session_scope(candidate_fallback)
+        candidate_bigrams = _bigrams(candidate.title)
+        candidate_entities = set(candidate.entity_ids)
         matches: list[tuple[float, ExistingEpisode]] = []
         for episode in existing:
-            score = self._score(candidate, episode)
+            score = self._score_with_precomputed(
+                candidate,
+                episode,
+                candidate_fallback=candidate_fallback,
+                candidate_canonical=candidate_canonical,
+                candidate_session=candidate_session,
+                candidate_bigrams=candidate_bigrams,
+                candidate_entities=candidate_entities,
+            )
             if score >= self._threshold:
                 matches.append((score, episode))
         if not matches:
@@ -77,28 +92,50 @@ class EpisodeConsolidator:
 
     @staticmethod
     def _score(candidate: EpisodeCandidate, episode: ExistingEpisode) -> float:
-        candidate_key = _canonical_value(candidate.fallback_key)
+        candidate_fallback = candidate.fallback_key
+        return EpisodeConsolidator._score_with_precomputed(
+            candidate,
+            episode,
+            candidate_fallback=candidate_fallback,
+            candidate_canonical=_canonical_value(candidate_fallback),
+            candidate_session=_session_scope(candidate_fallback),
+            candidate_bigrams=_bigrams(candidate.title),
+            candidate_entities=set(candidate.entity_ids),
+        )
+
+    @staticmethod
+    def _score_with_precomputed(
+        candidate: EpisodeCandidate,
+        episode: ExistingEpisode,
+        *,
+        candidate_fallback: str,
+        candidate_canonical: str,
+        candidate_session: str,
+        candidate_bigrams: set[str],
+        candidate_entities: set[str],
+    ) -> float:
         episode_key = _canonical_value(episode.consolidation_key)
         # An explicit canonical key is the extractor stating "this is the same
         # real-world episode". That statement outranks the lexical domain guess,
         # so one key merges across domains; the episode keeps the domain it was
         # first seen under (the projection preserves it).
-        if candidate_key and episode_key and candidate_key == episode_key:
+        if candidate_canonical and episode_key and candidate_canonical == episode_key:
             return 1.0
         if candidate.domain_category != episode.domain_category:
             return 0.0
 
+        episode_entities = set(episode.entity_ids)
         if (
-            candidate.entity_ids
-            and episode.entity_ids
-            and set(candidate.entity_ids).isdisjoint(episode.entity_ids)
+            candidate_entities
+            and episode_entities
+            and candidate_entities.isdisjoint(episode_entities)
         ):
             return 0.0
-        if candidate.fallback_key == episode.consolidation_key:
+        if candidate_fallback == episode.consolidation_key:
             return 1.0
 
-        title_score = _jaccard(_bigrams(candidate.title), _bigrams(episode.title))
-        entity_score = _jaccard(set(candidate.entity_ids), set(episode.entity_ids))
+        title_score = _jaccard(candidate_bigrams, _bigrams(episode.title))
+        entity_score = _jaccard(candidate_entities, episode_entities)
         time_score = _time_score(
             candidate.event_start,
             candidate.event_end,
@@ -106,11 +143,7 @@ class EpisodeConsolidator:
             episode.event_end,
         )
         score = 0.55 * title_score + 0.3 * entity_score + 0.15 * time_score
-        if (
-            _session_scope(candidate.fallback_key)
-            and _session_scope(candidate.fallback_key)
-            == _session_scope(episode.consolidation_key)
-        ):
+        if candidate_session and candidate_session == _session_scope(episode.consolidation_key):
             score = max(score, 0.6 + 0.4 * title_score)
         return score
 

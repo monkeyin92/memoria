@@ -1,5 +1,0 @@
-canonical=docs/strategy.md#desk-competitors-20261111
-input_record=outputs/acceptance/desk-review-20261111/desk-inputs-20261111.json
-input_path=docs/reviews/r13-competitive-watch-20261110.txt
-reviewed_at=2026-11-11
-status=desktop_review_only_not_approval

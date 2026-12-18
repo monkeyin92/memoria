@@ -49,12 +49,19 @@ type AudioFrame struct {
 	ToolEpoch          uint64 `json:"tool_epoch"`
 	SessionEpoch       uint64 `json:"session_epoch,omitempty"`
 	PayloadB64         string `json:"payload_b64"`
+	PayloadBytes       []byte `json:"-"`
 	Discontinuity      bool   `json:"discontinuity,omitempty"`
 	LossConcealed      bool   `json:"loss_concealed,omitempty"`
 	Final              bool   `json:"final,omitempty"`
 }
 
 func (f AudioFrame) Payload() ([]byte, error) {
+	if len(f.PayloadBytes) > 0 {
+		if len(f.PayloadBytes) > MaxPayloadBytes {
+			return nil, fmt.Errorf("payload exceeds bound")
+		}
+		return f.PayloadBytes, nil
+	}
 	if f.PayloadB64 == "" {
 		return nil, fmt.Errorf("payload_b64 is required")
 	}

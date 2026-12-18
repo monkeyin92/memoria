@@ -771,20 +771,23 @@ class PostgresMemoryWriteMixin:
         surfaced_timelines = active_timelines or list(timelines)
         titles = tuple(dict.fromkeys(str(row["title"]) for row in surfaced_timelines))
         title = max(titles, key=lambda value: (len(value), value))
-        source_rows = await connection.fetch(
-            """
-            SELECT payload->>'text' AS text
-            FROM archive_evidence_events
-            WHERE event_id = ANY($1::text[])
-            ORDER BY event_id
-            """,
-            list(source_event_ids),
-        )
-        source_texts = [
-            redact_pii(str(row["text"]))[:240]
-            for row in source_rows
-            if str(row["text"] or "").strip()
-        ]
+        if active_source_event_ids:
+            source_rows = await connection.fetch(
+                """
+                SELECT payload->>'text' AS text
+                FROM archive_evidence_events
+                WHERE event_id = ANY($1::text[])
+                ORDER BY event_id
+                """,
+                list(active_source_event_ids),
+            )
+            source_texts = [
+                redact_pii(str(row["text"]))[:240]
+                for row in source_rows
+                if str(row["text"] or "").strip()
+            ]
+        else:
+            source_texts = []
         body = f"{';'.join(titles)}\n[retrieval-context] {'；'.join(source_texts)}"[:8000]
         starts = [cast(datetime, row["event_start"]) for row in surfaced_timelines]
         ends = [
@@ -980,7 +983,7 @@ class PostgresMemoryWriteMixin:
                 payload, content_sha256, supersedes_event_id
             ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-                $13::jsonb, $14, $15, $16
+                $13, $14::jsonb, $15, $16
             )
             {conflict_clause}
             """,

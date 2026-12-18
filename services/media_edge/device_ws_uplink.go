@@ -6,7 +6,6 @@ package mediaedge
 // receipts are mapped onto the media-v1 control facts.
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -574,7 +573,7 @@ func (c *DeviceConnection) handleAudio(data []byte) bool {
 		Sequence:           uint64(frame.Sequence),
 		CaptureStartSample: frame.SampleStart,
 		FrameSamples:       DeviceUplinkFrameSamples,
-		PayloadB64:         base64.StdEncoding.EncodeToString(payload),
+		PayloadBytes:       payload,
 	}
 	if err := runtime.SendUplink(audioFrame); err != nil {
 		c.server.metrics.controlRejected.Add(1)

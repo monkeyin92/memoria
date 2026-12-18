@@ -399,21 +399,21 @@ class PostgresFamilySharedActionExecutor:
     ) -> None:
         fence = snapshot.fence
         values = (
-            ("app.authenticated_actor", actor_subject_id),
-            ("app.authenticated_device", fence.device_id),
-            ("app.authenticated_subject", snapshot.active_subject_id),
-            ("app.authenticated_binding", fence.binding_id),
-            ("app.session_actor", actor_subject_id),
-            ("app.memory.actor_subject_id", actor_subject_id),
-            ("app.memory.subject_id", snapshot.active_subject_id),
-            ("app.memory.family_space_id", snapshot.family_space_id),
+            ("app.authenticated_actor", actor_subject_id), ("app.authenticated_device", fence.device_id),
+            ("app.authenticated_subject", snapshot.active_subject_id), ("app.authenticated_binding", fence.binding_id),
+            ("app.session_actor", actor_subject_id), ("app.memory.actor_subject_id", actor_subject_id),
+            ("app.memory.subject_id", snapshot.active_subject_id), ("app.memory.family_space_id", snapshot.family_space_id),
         )
         for name, value in values:
             if value is None or not str(value).strip():
-                raise FamilySharedActionUnavailableError(
-                    f"{name} is unavailable (503)"
-                )
-            await connection.execute("SELECT set_config($1, $2, true)", name, str(value))
+                raise FamilySharedActionUnavailableError(f"{name} is unavailable (503)")
+        await connection.execute(
+            "SELECT set_config('app.authenticated_actor',$1,true), set_config('app.authenticated_device',$2,true),"
+            " set_config('app.authenticated_subject',$3,true), set_config('app.authenticated_binding',$4,true),"
+            " set_config('app.session_actor',$5,true), set_config('app.memory.actor_subject_id',$6,true),"
+            " set_config('app.memory.subject_id',$7,true), set_config('app.memory.family_space_id',$8,true)",
+            *[str(value) for _, value in values],
+        )
 
     @staticmethod
     async def _assert_current_session(

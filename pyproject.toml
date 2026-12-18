@@ -133,7 +133,7 @@ show_missing = true
 "services/control_api/app/config.py" = 983
 "services/agent/src/voice_core/media_session_turns.py" = 1456
 "services/device_fleet/bootstrap_store.py" = 1285
-"services/memory_scope/service.py" = 1201
+"services/memory_scope/service.py" = 1200
 "services/control_api/app/routes/session.py" = 1255
 "services/voice_profile/postgres_manager.py" = 1146
 "services/memory_scope/postgres_store.py" = 1383
@@ -145,4 +145,11 @@ show_missing = true
 "services/agent/src/voice_core/media_session_commit.py" = 1372
 "services/agent/src/providers/doubao_tts.py" = 1442
 "services/agent/src/voice_core/media_session_output_stream.py" = 1438
-"services/agent/src/voice_core/media_session_playback_stop.py" = 1279
+"services/agent/src/voice_core/media_session_playback_stop.py" = 1278
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.177.1",
+    "pytest-xdist>=3.9.0",
+    "z3-solver>=5.5.0.0",
+]

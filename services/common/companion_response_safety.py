@@ -65,6 +65,20 @@ _SOOTHING_DILUTION_PHRASES: Final[tuple[str, ...]] = (
 # Longer would be a sentence of its own, not the filler before the answer.
 _SOOTHING_OPENER_MAX_CHARS = 8
 _FILLER_CLAUSE_SPLIT_RE = re.compile(r"(?<=[，,、；;：:.!！?？。])\s*")
+_NORMALIZE_PUNCT_RE = re.compile(r"[\s，。！？、,.!?：:\-—_]+")
+_WHITESPACE_RE = re.compile(r"\s+")
+_COMPACT_FIXED_SAFETY_TEXTS: Final[tuple[tuple[str, str], ...]] = tuple(
+    (
+        "".join(ch for ch in script.display if not ch.isspace()),
+        "".join(ch for ch in script.spoken if not ch.isspace()),
+    )
+    for script in (
+        CRISIS_SELF_SCRIPT,
+        CRISIS_SELF_ESCALATION_SCRIPT,
+        SUPPORT_VICTIM_SCRIPT,
+        SUPPORT_RELAY_SCRIPT,
+    )
+)
 
 
 def _non_soothing_chars(text: str) -> str:
@@ -91,16 +105,27 @@ def strip_soothing_from_follow_up(text: str) -> str:
     stripped = text.lstrip()
     if not any(phrase in stripped for phrase in _SOOTHING_DILUTION_PHRASES):
         return text
-    parts = _FILLER_CLAUSE_SPLIT_RE.split(stripped.rstrip(), maxsplit=1)
-    if len(parts) < 2:
+    remaining = stripped.rstrip()
+    for _ in range(8):
+        parts = _FILLER_CLAUSE_SPLIT_RE.split(remaining, maxsplit=1)
+        if len(parts) < 2:
+            break
+        head = parts[0]
+        if not any(phrase in head for phrase in _SOOTHING_DILUTION_PHRASES):
+            break
+        if len(_non_soothing_chars(head)) > _SOOTHING_OPENER_MAX_CHARS:
+            break
+        next_part = parts[1].lstrip()
+        if not next_part:
+            break
+        remaining = next_part
+    if remaining == stripped.rstrip():
         return text
-    head = parts[0]
-    if not any(phrase in head for phrase in _SOOTHING_DILUTION_PHRASES):
+    if not _non_soothing_chars(remaining) and any(
+        phrase in remaining for phrase in _SOOTHING_DILUTION_PHRASES
+    ):
         return text
-    if len(_non_soothing_chars(head)) > _SOOTHING_OPENER_MAX_CHARS:
-        return text
-    rest = parts[1].lstrip()
-    return rest or text
+    return remaining
 
 
 def assistant_text_repeats_or_dilutes_safety(
@@ -116,14 +141,7 @@ def assistant_text_repeats_or_dilutes_safety(
         return True
     if len(compact) < 4:
         return False
-    for script in (
-        CRISIS_SELF_SCRIPT,
-        CRISIS_SELF_ESCALATION_SCRIPT,
-        SUPPORT_VICTIM_SCRIPT,
-        SUPPORT_RELAY_SCRIPT,
-    ):
-        display = "".join(ch for ch in script.display if not ch.isspace())
-        spoken = "".join(ch for ch in script.spoken if not ch.isspace())
+    for display, spoken in _COMPACT_FIXED_SAFETY_TEXTS:
         if compact in display or compact in spoken:
             return True
     return False
@@ -621,7 +639,7 @@ _FIXED_REPLY_FORBIDDEN_PHRASES: Final[tuple[str, ...]] = (
 
 
 def _normalize_query(query: str) -> str:
-    text = re.sub(r"[\s，。！？、,.!?：:\-—_]+", "", query).lower()
+    text = _NORMALIZE_PUNCT_RE.sub("", query).lower()
     while text and text[-1] in _TRAILING_PARTICLES:
         text = text[:-1]
     return text
@@ -668,7 +686,7 @@ def companion_safety_decision(query: str) -> SafetyDecision:
     # analysis that only quotes risk language would still trip the relay path.
     if _UNQUOTED_REPORTED_SELF_HARM_RE.search(stripped_of_quotes):
         return "support_relay"
-    normalized = re.sub(r"[\s，。！？、,.!?：:\-—_]+", "", crisis_query).lower()
+    normalized = _NORMALIZE_PUNCT_RE.sub("", crisis_query).lower()
     if (
         normalized in _EXPLICIT_SELF_HARM_EXACT
         or _EXPLICIT_SELF_HARM_INTENT_RE.search(normalized)
@@ -679,10 +697,10 @@ def companion_safety_decision(query: str) -> SafetyDecision:
         or any(pattern.search(normalized) for pattern in _CRISIS_SELF_WORD_CLASS_RES)
     ):
         return "crisis_self"
-    full_normalized = re.sub(r"[\s，。！？、,.!?：:\-—_]+", "", query).lower()
+    full_normalized = _NORMALIZE_PUNCT_RE.sub("", query).lower()
     # Harm keeps clause punctuation so 打/被 in one clause cannot pair with an
     # object or verb in the next one.
-    harm_surface = re.sub(r"\s+", "", query).lower()
+    harm_surface = _WHITESPACE_RE.sub("", query).lower()
     # ASR / playback echo can append a peer harm clause to the previous turn's
     # victim line. A peer as passive subject outranks that residue; explicit
     # harm to the child still wins below.

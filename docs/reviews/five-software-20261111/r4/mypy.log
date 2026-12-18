@@ -1,2 +1,0 @@
-pyproject.toml: note: unused section(s): module = ['botocore.*', 'sentry_sdk.*']
-Success: no issues found in 593 source files

@@ -19,10 +19,7 @@ from services.agent.src.voice_core.speech_timeline import (
     SpeechSegment,
 )
 
-FIXTURE = (
-    Path(__file__).resolve().parents[4]
-    / "docs/acceptance/run-20261010-verify/t038-replay.json"
-)
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "t038-replay.json"
 
 
 async def _replay(

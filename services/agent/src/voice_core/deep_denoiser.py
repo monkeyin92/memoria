@@ -40,12 +40,20 @@ _INITIAL_OUTPUT_DELAY = _BLOCK_SHIFT - 1
 _DEFAULT_OUTPUT_MAKEUP_GAIN = 8.0
 _MAKEUP_GAIN_ENV = "MEMORIA_DTLN_MAKEUP_GAIN"
 _makeup_gain_warned = False
+_UNSET_MAKEUP_RAW = object()
+_makeup_gain_cached_raw: object = _UNSET_MAKEUP_RAW
+_makeup_gain_cached_value = _DEFAULT_OUTPUT_MAKEUP_GAIN
 
 
 def _output_makeup_gain() -> float:
-    global _makeup_gain_warned
-    raw = os.getenv(_MAKEUP_GAIN_ENV, "").strip()
+    global _makeup_gain_warned, _makeup_gain_cached_raw, _makeup_gain_cached_value
+    raw_env = os.environ.get(_MAKEUP_GAIN_ENV)
+    if raw_env == _makeup_gain_cached_raw:
+        return _makeup_gain_cached_value
+    raw = (raw_env or "").strip()
     if not raw:
+        _makeup_gain_cached_raw = raw_env
+        _makeup_gain_cached_value = _DEFAULT_OUTPUT_MAKEUP_GAIN
         return _DEFAULT_OUTPUT_MAKEUP_GAIN
     try:
         value = float(raw)
@@ -60,7 +68,9 @@ def _output_makeup_gain() -> float:
                 raw,
                 _DEFAULT_OUTPUT_MAKEUP_GAIN,
             )
-        return _DEFAULT_OUTPUT_MAKEUP_GAIN
+        value = _DEFAULT_OUTPUT_MAKEUP_GAIN
+    _makeup_gain_cached_raw = raw_env
+    _makeup_gain_cached_value = value
     return value
 
 
@@ -214,8 +224,8 @@ class DeepDenoiser:
         self._in_buffer[:-_BLOCK_SHIFT] = self._in_buffer[_BLOCK_SHIFT:]
         self._in_buffer[-_BLOCK_SHIFT:] = shift
         spectrum = np.fft.rfft(self._in_buffer)
-        magnitude = np.abs(spectrum).reshape(1, 1, -1).astype(np.float32)
-        phase = np.angle(spectrum)
+        mag = np.abs(spectrum)
+        magnitude = mag.reshape(1, 1, -1).astype(np.float32)
 
         output_1 = self._model_1.run(
             None,
@@ -225,10 +235,11 @@ class DeepDenoiser:
             },
         )
         self._states_1 = np.asarray(output_1[1], dtype=np.float32)
-        bin_mean = float(np.asarray(output_1[0], dtype=np.float64).mean())
+        mask = np.asarray(output_1[0], dtype=np.float64)
+        bin_mean = float(mask.mean())
         self._score_window = add_shift_mean(self._score_window, bin_mean)
-        estimated = magnitude * np.asarray(output_1[0]) * np.exp(1j * phase)
-        block = np.fft.irfft(estimated).reshape(1, 1, -1).astype(np.float32)
+        scale = np.divide(mask.reshape(-1), mag, out=np.zeros_like(mag), where=mag > 0)
+        block = np.fft.irfft(spectrum * scale).reshape(1, 1, -1).astype(np.float32)
 
         output_2 = self._model_2.run(
             None,

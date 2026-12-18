@@ -116,6 +116,15 @@ _TRAILING_CONTROL_PARTICLES = (
 )
 
 _INTERRUPT_PUNCTUATION = re.compile(r"""[\s。！？.!?，,；;：:"'“”‘’（）()【】[\]…·~～]""")
+_INTERRUPT_PUNCTUATION_CHARS = frozenset("。！？.!?，,；;：:\"'“”‘’（）()【】[]…·~～")
+_INTERRUPT_PREFIXES_DESC = tuple(sorted(INTERRUPT_PREFIXES, key=len, reverse=True))
+_LEADING_INTERRUPT_FILLERS_DESC = tuple(sorted(_LEADING_INTERRUPT_FILLERS, key=len, reverse=True))
+_TRAILING_CONTROL_PARTICLES_DESC = tuple(
+    sorted(_TRAILING_CONTROL_PARTICLES, key=len, reverse=True)
+)
+_NON_QUESTION_TRAILING_PARTICLES_DESC = tuple(
+    candidate for candidate in _TRAILING_CONTROL_PARTICLES_DESC if candidate != "吗"
+)
 
 _QUIET_ACK = "好的。"
 _YIELD_ACK = "嗯，你说。"
@@ -477,6 +486,8 @@ def is_explicit_interrupt(text: str) -> bool:
 def is_completion_ack_only(text: str) -> bool:
     """True for an explicit acknowledgement that ends the current reply."""
 
+    if "?" in text or "？" in text:
+        return False
     return _compact_interrupt_text(text) in _COMPLETION_ACK_ONLY
 
 
@@ -581,15 +592,7 @@ def _strip_leading_interrupt_fillers(text: str) -> str:
     remainder = text
     while remainder:
         matched = next(
-            (
-                filler
-                for filler in sorted(
-                    _LEADING_INTERRUPT_FILLERS,
-                    key=len,
-                    reverse=True,
-                )
-                if remainder.startswith(filler)
-            ),
+            (filler for filler in _LEADING_INTERRUPT_FILLERS_DESC if remainder.startswith(filler)),
             None,
         )
         if matched is None:
@@ -693,11 +696,7 @@ def _interrupt_prefix(text: str) -> str | None:
     if any(normalized.startswith(prefix) for prefix in _NEGATED_PROPOSITION_PREFIXES):
         return None
     return next(
-        (
-            prefix
-            for prefix in sorted(INTERRUPT_PREFIXES, key=len, reverse=True)
-            if normalized.startswith(prefix)
-        ),
+        (prefix for prefix in _INTERRUPT_PREFIXES_DESC if normalized.startswith(prefix)),
         None,
     )
 
@@ -861,6 +860,8 @@ _RESUME_COMMANDS = (
     "请继续",
     "继续",
 )
+_RESUME_COMMANDS_DESC = tuple(sorted(_RESUME_COMMANDS, key=len, reverse=True))
+_CONTROL_ACK_FILLERS_DESC = tuple(sorted(_CONTROL_ACK_FILLERS, key=len, reverse=True))
 
 
 def _strip_trailing_control_particles(text: str) -> str:
@@ -869,11 +870,7 @@ def _strip_trailing_control_particles(text: str) -> str:
         particle = next(
             (
                 candidate
-                for candidate in sorted(
-                    _TRAILING_CONTROL_PARTICLES,
-                    key=len,
-                    reverse=True,
-                )
+                for candidate in _TRAILING_CONTROL_PARTICLES_DESC
                 if remainder.endswith(candidate)
             ),
             None,
@@ -886,9 +883,10 @@ def _strip_trailing_control_particles(text: str) -> str:
 
 _IMPERATIVE_ONLY_EXACT_STOPS = frozenset({"不要说", "不要说啊", "不要说呀", "不要说吧", "不要说嘛"})
 _NON_QUESTION_COLLOQUIAL_STOPS = frozenset({
-    "不要说啦", "不要再说了", "不要再说啦", "不用说了", "不用说啦", "不用再说了", "不用再说啦",
-    "不要讲啦", "不要再讲了", "不要再讲啦", "不用讲了", "不用讲啦", "不用再讲了", "不用再讲啦",
-    "别说啦", "别再说了", "别再说啦", "别讲啦", "别再讲了", "别再讲啦", "暂停一下", "停一停",
+    "不要说了", "不要说啦", "不要再说了", "不要再说啦", "不用说了", "不用说啦", "不用再说了", "不用再说啦",
+    "不要讲了", "不要讲啦", "不要再讲了", "不要再讲啦", "不用讲了", "不用讲啦", "不用再讲了", "不用再讲啦",
+    "别说了", "别说啦", "别再说了", "别再说啦", "别讲了", "别讲啦", "别再讲了", "别再讲啦",
+    "不讲了", "不听了", "暂停一下", "停一停",
 })
 
 
@@ -900,12 +898,8 @@ def _strip_non_question_trailing_particles(text: str) -> str | None:
         particle = next(
             (
                 candidate
-                for candidate in sorted(
-                    _TRAILING_CONTROL_PARTICLES,
-                    key=len,
-                    reverse=True,
-                )
-                if candidate != "吗" and remainder.endswith(candidate)
+                for candidate in _NON_QUESTION_TRAILING_PARTICLES_DESC
+                if remainder.endswith(candidate)
             ),
             None,
         )
@@ -919,7 +913,7 @@ def _normalized_text_with_positions(text: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     positions: list[int] = []
     for index, char in enumerate(text):
-        if _INTERRUPT_PUNCTUATION.fullmatch(char):
+        if char in _INTERRUPT_PUNCTUATION_CHARS or char.isspace():
             continue
         folded = char.casefold()
         chars.append(folded)
@@ -1133,12 +1127,12 @@ def is_resume_command_only(text: str) -> bool:
     ):
         remainder_norm = core_norm[: resume_start - 1] + core_norm[resume_start:]
     remainder = remainder_norm
-    for command in sorted(_RESUME_COMMANDS, key=len, reverse=True):
+    for command in _RESUME_COMMANDS_DESC:
         remainder = remainder.replace(command, "")
     remainder = _strip_stop_spans(remainder)
-    for interrupt in sorted(INTERRUPT_PREFIXES, key=len, reverse=True):
+    for interrupt in _INTERRUPT_PREFIXES_DESC:
         remainder = remainder.replace(interrupt, "")
-    for filler in sorted(_CONTROL_ACK_FILLERS, key=len, reverse=True):
+    for filler in _CONTROL_ACK_FILLERS_DESC:
         remainder = remainder.replace(filler, "")
     rem = normalize_short(remainder)
     if "呢" in rem:

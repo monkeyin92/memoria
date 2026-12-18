@@ -81,7 +81,7 @@ class _PriorityOutgoing:
         self.maxsize = maxsize
         self._critical: deque[media_pb2.CoreToMedia | None] = deque()
         self._reliable: deque[media_pb2.CoreToMedia | None] = deque()
-        self._coalescing: deque[media_pb2.CoreToMedia | None] = deque()
+        self._coalescing: dict[tuple[object, ...], media_pb2.CoreToMedia | None] = {}
         self._ready = asyncio.Event()
         self._space = asyncio.Event()
         self._space.set()
@@ -208,18 +208,16 @@ class _PriorityOutgoing:
         lane = self._lane(message)
         if lane == "coalescing":
             key = self._coalescing_key(message)
-            if key is not None:
-                self._coalescing = deque(
-                    queued for queued in self._coalescing if self._coalescing_key(queued) != key
-                )
-        if self.qsize() >= self.maxsize:
-            raise asyncio.QueueFull
-        target = {
-            "critical": self._critical,
-            "reliable": self._reliable,
-            "coalescing": self._coalescing,
-        }[lane]
-        target.append(message)
+            coalescing_key = key if key is not None else ("__unkeyed__", id(message))
+            self._coalescing.pop(coalescing_key, None)
+            if self.qsize() >= self.maxsize:
+                raise asyncio.QueueFull
+            self._coalescing[coalescing_key] = message
+        else:
+            if self.qsize() >= self.maxsize:
+                raise asyncio.QueueFull
+            target = self._critical if lane == "critical" else self._reliable
+            target.append(message)
         if message is not None and message.generation.action == media_pb2.GENERATION_ACTION_START:
             self._started_fence = self._fence_order(message.generation)
         if cancel is not None:
@@ -254,13 +252,13 @@ class _PriorityOutgoing:
         elif self._coalescing and (
             not self._reliable or self._reliable_since_bulk >= self._RELIABLE_BUDGET
         ):
-            message = self._coalescing.popleft()
+            message = self._coalescing.pop(next(iter(self._coalescing)))
             self._reliable_since_bulk = 0
         elif self._reliable:
             message = self._reliable.popleft()
             self._reliable_since_bulk += 1
         elif self._coalescing:
-            message = self._coalescing.popleft()
+            message = self._coalescing.pop(next(iter(self._coalescing)))
             self._reliable_since_bulk = 0
         else:
             raise asyncio.QueueEmpty
@@ -283,7 +281,7 @@ class _PriorityOutgoing:
     def evict_coalescing(self) -> media_pb2.CoreToMedia | None:
         if not self._coalescing:
             return None
-        message = self._coalescing.popleft()
+        message = self._coalescing.pop(next(iter(self._coalescing)))
         self._space.set()
         if self.empty():
             self._ready.clear()

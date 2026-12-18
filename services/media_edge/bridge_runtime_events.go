@@ -1,7 +1,6 @@
 package mediaedge
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 
@@ -150,7 +149,7 @@ func (r *VoiceCoreMediaRuntime) handleEvent(event *mediav1.CoreToMedia) error {
 			GenerationID:       audio.GetGenerationId(),
 			ToolEpoch:          audio.GetToolEpoch(),
 			SessionEpoch:       audio.GetSessionEpoch(),
-			PayloadB64:         base64.StdEncoding.EncodeToString(audio.GetPcmS16Le()),
+			PayloadBytes:       audio.GetPcmS16Le(),
 			Final:              audio.GetFinalFrame(),
 		}
 		if err := r.session.DeliverDownlink(frame, r.downlinkSender); errors.Is(err, ErrStaleDownlinkGeneration) {

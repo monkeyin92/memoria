@@ -41,6 +41,10 @@ _PROTECTED = re.compile(
     r")"
 )
 _DUP_TERMINAL_PUNCT = re.compile(r"([。！？；!?])(?:\s*[。！？；!?])+")
+_NEWLINE_AFTER_TERMINAL_RE = re.compile(r"([。！？；!?])[ \t]*\n+")
+_NEWLINES_RE = re.compile(r"\n+")
+_EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\U00002700-\U000027BF]+")
+_MULTI_SPACE_RE = re.compile(r"[ \t]{2,}")
 
 
 def collapse_terminal_punctuation(text: str) -> str:
@@ -59,23 +63,24 @@ def normalize_for_tts(text: str) -> tuple[str, str]:
     canonical = text
     t = _MD_STRIP.sub(lambda m: m.group(5) if m.group(5) else "", text)
     # A newline after a sentence ending is not a second sentence.
-    t = re.sub(r"([。！？；!?])[ \t]*\n+", r"\1", t)
-    t = re.sub(r"\n+", "。", t)
-    t = re.sub(
-        r"[\U0001F300-\U0001FAFF\U00002700-\U000027BF]+",
-        "",
-        t,
-    )
-    t = re.sub(r"[ \t]{2,}", " ", t).strip()
+    t = _NEWLINE_AFTER_TERMINAL_RE.sub(r"\1", t)
+    t = _NEWLINES_RE.sub("。", t)
+    t = _EMOJI_RE.sub("", t)
+    t = _MULTI_SPACE_RE.sub(" ", t).strip()
     t = collapse_terminal_punctuation(t)
     return t, canonical
 
 
+def _protected_spans(text: str) -> tuple[tuple[int, int], ...]:
+    return tuple((m.start(), m.end()) for m in _PROTECTED.finditer(text))
+
+
+def _in_protected_spans(spans: tuple[tuple[int, int], ...], index: int) -> bool:
+    return any(start < index < end for start, end in spans)
+
+
 def _is_protected_interior(text: str, index: int) -> bool:
-    for m in _PROTECTED.finditer(text):
-        if m.start() < index < m.end():
-            return True
-    return False
+    return _in_protected_spans(_protected_spans(text), index)
 
 
 def _unbalanced_quotes_or_brackets(text: str) -> bool:
@@ -199,34 +204,38 @@ class PhraseSegmenter:
 
         length = cjk_len(text)
         weak_min = self._weak_min()
+        spans: tuple[tuple[int, int], ...] | None = None
 
         # Left-to-right: earliest strong cut, or weak cut when length band matches.
         for i, ch in enumerate(text):
-            if _is_protected_interior(text, i):
+            if ch not in STRONG_BOUNDARY and ch not in WEAK_BOUNDARY:
+                continue
+            if spans is None:
+                spans = _protected_spans(text)
+            if _in_protected_spans(spans, i):
                 continue
             prefix = text[: i + 1]
             if not prefix.strip():
                 continue
             if ch in STRONG_BOUNDARY:
                 return i
-            if ch in WEAK_BOUNDARY:
-                if _unbalanced_quotes_or_brackets(prefix):
-                    continue
-                ln = cjk_len(prefix)
-                if weak_min <= ln <= WEAK_SUBMIT_MAX:
-                    # Keep short trailing clauses with the same phrase
-                    # e.g. "订单号是…，请确认。" stays one segment.
-                    rest = text[i + 1 :]
-                    if rest:
-                        # remainder until next strong boundary
-                        end = len(rest)
-                        for j, rch in enumerate(rest):
-                            if rch in STRONG_BOUNDARY:
-                                end = j + 1
-                                break
-                        if cjk_len(rest[:end]) <= 4:
-                            continue
-                    return i
+            if _unbalanced_quotes_or_brackets(prefix):
+                continue
+            ln = cjk_len(prefix)
+            if weak_min <= ln <= WEAK_SUBMIT_MAX:
+                # Keep short trailing clauses with the same phrase
+                # e.g. "订单号是…，请确认。" stays one segment.
+                rest = text[i + 1 :]
+                if rest:
+                    # remainder until next strong boundary
+                    end = len(rest)
+                    for j, rch in enumerate(rest):
+                        if rch in STRONG_BOUNDARY:
+                            end = j + 1
+                            break
+                    if cjk_len(rest[:end]) <= 4:
+                        continue
+                return i
 
         # Hard limit
         if length >= HARD_LIMIT:
@@ -254,14 +263,20 @@ class PhraseSegmenter:
 
     def _last_weak_in_band(self, text: str, *, min_len: int, max_len: int) -> int | None:
         found: int | None = None
+        spans: tuple[tuple[int, int], ...] | None = None
         for i, ch in enumerate(text):
-            if ch in WEAK_BOUNDARY and not _is_protected_interior(text, i):
-                prefix = text[: i + 1]
-                if _unbalanced_quotes_or_brackets(prefix):
-                    continue
-                ln = cjk_len(prefix)
-                if min_len <= ln <= max_len:
-                    found = i
+            if ch not in WEAK_BOUNDARY:
+                continue
+            if spans is None:
+                spans = _protected_spans(text)
+            if _in_protected_spans(spans, i):
+                continue
+            prefix = text[: i + 1]
+            if _unbalanced_quotes_or_brackets(prefix):
+                continue
+            ln = cjk_len(prefix)
+            if min_len <= ln <= max_len:
+                found = i
         return found
 
     def _last_word_boundary(self, text: str) -> int:

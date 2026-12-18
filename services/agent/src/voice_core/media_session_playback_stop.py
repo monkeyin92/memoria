@@ -1098,7 +1098,6 @@ class MediaPlaybackStopMixin:
         if tail_final or pre_playback_final:
             content_barge_in = False
         in_flight = self._reply_in_flight(context)
-        diagnosis = self._playback_stop_diagnosis(context, result)
         replaced_endpoint = context.pending.turn_endpoint_sample
         # The same guards in the same order as before; each one now says why it held.
         reason = ""
@@ -1124,28 +1123,26 @@ class MediaPlaybackStopMixin:
             if floor is not None and result.capture_start_sample < floor:
                 reason = "before_onset_floor"
         if reason:
-            if in_flight or stop_word:
+            if (in_flight or stop_word) and logger.isEnabledFor(logging.INFO):
                 self._log_unpinned_final(
-                    context,
-                    reason=reason,
-                    diagnosis=diagnosis,
-                    source=source,
+                    context, reason=reason, source=source,
+                    diagnosis=self._playback_stop_diagnosis(context, result),
                     text=text if reason == "not_stop_word" else "",
                 )
             return
         stripped_stop = stop_word and stop_text != raw_text
         if not stripped_stop and self._playback_stop_is_echo(context, text):
-            logger.info(
-                "media playback stop ignored as reply echo session=%s text_len=%s source=%s %s",
-                context.identity.session_id, len(text), source, diagnosis,
-            )
+            if logger.isEnabledFor(logging.INFO):
+                diag = self._playback_stop_diagnosis(context, result)
+                logger.info(
+                    "media playback stop ignored as reply echo session=%s text_len=%s source=%s %s",
+                    context.identity.session_id, len(text), source, diag,
+                )
             return
         self._scope_pending_turn_to(context, result)
         pending = context.pending
-        start = result.capture_start_sample
-        endpoint = result.capture_end_sample
-        pending.turn_endpoint_sample = endpoint
-        pending.turn_retire_sample = endpoint
+        start, endpoint = result.capture_start_sample, result.capture_end_sample
+        pending.turn_endpoint_sample, pending.turn_retire_sample = endpoint, endpoint
         self._mark_empty_turn_endpoint_pin(context, source="vad_end")
         pending.playback_stop_text = text if stop_word else None
         pending.playback_stop_final = result if stop_word else None
@@ -1153,12 +1150,14 @@ class MediaPlaybackStopMixin:
         pending.content_barge_in = content_barge_in
         # Also drops the replaced pin's tail bound: its timer belongs to the old endpoint.
         pending.restart_endpoint_bounds(0.18 if await_revision else 0.0)
-        logger.info(
-            "media early playback-stop endpoint session=%s start=%s endpoint=%s "
-            "text_len=%s source=%s replaced_empty_endpoint=%s %s",
-            context.identity.session_id, start, endpoint, len(text), source,
-            replaced_endpoint, diagnosis,
-        )
+        if logger.isEnabledFor(logging.INFO):
+            diag = self._playback_stop_diagnosis(context, result)
+            logger.info(
+                "media early playback-stop endpoint session=%s start=%s endpoint=%s "
+                "text_len=%s source=%s replaced_empty_endpoint=%s %s",
+                context.identity.session_id, start, endpoint, len(text), source,
+                replaced_endpoint, diag,
+            )
         self._schedule_turn_commit(context)
 
     async def _stop_reply_for_voice_command(

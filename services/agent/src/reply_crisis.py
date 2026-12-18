@@ -201,8 +201,11 @@ class ReplyCrisisMixin:
             script = (
                 planned
                 if local is None
-                else more_protective_local_script(
-                    text, planned, prior_self_crisis_hits=prior_hits
+                else (
+                    more_protective_local_script(
+                        text, planned, prior_self_crisis_hits=prior_hits
+                    )
+                    or planned
                 )
             )
             latency_ms = (time.monotonic() - state.started) * 1000.0
